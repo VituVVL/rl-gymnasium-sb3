@@ -221,3 +221,24 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# --- Project-specific ---
+
+# IDE settings (local to each machine)
+.idea/
+.vscode/
+
+# Claude Code local settings
+.claude/settings.local.json
+
+# Moodle page dump (the PNG already holds the assignment text)
+docs/*.html
+docs/*_files/
+
+# Training outputs (regenerable; can be large)
+models/
+logs/
+runs/
+tensorboard/
+*.zip
+videos/
