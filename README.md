@@ -35,13 +35,16 @@ Pegar num ambiente existente do [Gymnasium](https://gymnasium.farama.org/), **mo
 
 ## Instalação
 
-Requer Python 3.11.
+Requer Python 3.12. Todos no grupo devem usar esta versão.
+
+O comando `python` usa a versão que estiver por omissão na máquina, por isso o venv é criado indicando a versão explicitamente:
 
 ```bash
-python -m venv .venv
 # Windows
+py -3.12 -m venv .venv
 .venv\Scripts\activate
 # Linux/macOS
+python3.12 -m venv .venv
 source .venv/bin/activate
 
 pip install -r requirements.txt

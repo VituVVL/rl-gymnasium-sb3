@@ -20,7 +20,7 @@ Tarefa: escolher um ambiente Gymnasium, modificá-lo (recompensas, desafios extr
 
 ## Ambiente técnico
 
-- Python 3.11, venv em `.venv/` (gitignored). Dependências em `requirements.txt`.
+- Python 3.12 (versão comum ao grupo), venv em `.venv/` (gitignored). Dependências em `requirements.txt`.
 - Versões verificadas: gymnasium 1.4.0, stable-baselines3 2.9.2, torch 2.15.0+cpu, Box2D 2.3.10.
 - torch é CPU (a máquina tem RTX 5060, mas para MlpPolicy o CPU basta). Usar `device="cpu"`.
 - Windows + PyCharm. Ao ler os notebooks via Python, a consola usa cp1252: reconfigurar stdout para utf-8.
@@ -57,7 +57,7 @@ Divisão sugerida: 1 pessoa nas modificações do ambiente, 2 nos treinos e na a
 ## Setup numa máquina nova
 
 ```bash
-python -m venv .venv
+py -3.12 -m venv .venv        # Windows (python3.12 em Linux/macOS)
 .venv\Scripts\activate        # Windows
 pip install -r requirements.txt
 ```
