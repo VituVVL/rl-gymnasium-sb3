@@ -1,3 +1,3 @@
-from envs.wrappers import TaxiFeatureObservation
+from envs.wrappers import TaxiFeatureObservation, TaxiFuel
 
-__all__ = ["TaxiFeatureObservation"]
+__all__ = ["TaxiFeatureObservation", "TaxiFuel"]

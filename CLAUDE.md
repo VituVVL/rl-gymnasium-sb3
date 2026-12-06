@@ -54,11 +54,14 @@ Divisão sugerida: 1 pessoa nas modificações do ambiente, 2 nos treinos e na a
 
 Código em `envs/wrappers.py`.
 1. **Estado** — `TaxiFeatureObservation` (feito): inteiro 0–499 → vetor de 11 floats (linha/4, coluna/4, one-hot passageiro (5), one-hot destino (4)). Ordinais normalizados, categóricos em one-hot.
-2. **Desafio + Estado** — combustível limitado com posto de abastecimento num canto; combustível restante na observação; o episódio acaba quando o combustível chega a zero. (por fazer)
-3. **Recompensa** — penalização forte por ficar sem combustível e/ou shaping por aproximação ao objetivo. (por fazer)
+2. **Desafio + Estado** — `TaxiFuel(env, capacity, station)` (feito, aplicar por cima de `TaxiFeatureObservation`): cada movimento gasta 1 (mesmo contra parede); apanhar/largar não gastam; entrar no posto enche o depósito (automático); tentar mover com depósito vazio termina o episódio (`info["out_of_fuel"]`). Combustível/capacidade vai como 12.º valor da observação. Não altera a recompensa.
+   - Regra para justificar a capacidade: **a menor capacidade em que todas as 300 tarefas iniciais continuam resolúveis** (BFS sobre (estado, combustível)). Posto (2,2) → 8 (83% das tarefas obrigam a abastecer, +0.21 passos em média vs. ótimo sem limite). Posto (0,2) → 12 (31% obrigam a abastecer, +0.64 passos). Com o posto no centro e capacidade ≥10 o limite quase não muda nada (o centro está nos caminhos mais curtos).
+   - Default atual: posto (2,2), capacidade 8. Testar também (0,2)/12. Ação "abastecer" (7.ª ação) fica para testar depois.
+   - Agente aleatório com capacidade 8: fica sem combustível em 100% dos episódios, 0% de entregas.
+3. **Recompensa** — penalização forte por ficar sem combustível e/ou shaping por aproximação ao objetivo. (por fazer) Necessária: sem penalização, ficar sem combustível cedo termina o episódio com retorno menos negativo do que andar às voltas.
 Extra só se sobrar tempo: paredes aleatórias (exige subclasse, a tabela `P` é pré-calculada).
 
-**Próximo passo:** wrapper de combustível (explicar `gym.Wrapper` e decidir capacidade, posição do posto e se o reabastecimento é automático ou uma ação).
+**Próximo passo:** wrapper de recompensa (modificação 3).
 
 ## Setup numa máquina nova
 
@@ -78,7 +81,7 @@ Ignorados (ver `.gitignore`): `.idea/`, HTML/`_files` do Moodle, saídas de trei
 - [x] Ambiente Python configurado e testado
 - [x] Escolher ambiente base: Taxi-v4
 - [x] Definir modificações
-- [ ] Implementar modificações (1/3: observação feita)
+- [ ] Implementar modificações (2/3: observação e combustível feitos)
 - [ ] Escolher os 3 algoritmos e treinar
 - [ ] Afinação de hiperparâmetros
 - [ ] Avaliação com várias seeds e comparação
