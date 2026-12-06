@@ -36,23 +36,29 @@ Tarefa: escolher um ambiente Gymnasium, modificá-lo (recompensas, desafios extr
 - Algoritmos vs. espaço de ações: DQN só Discrete; SAC/TD3/DDPG só Box (contínuo); PPO/A2C ambos.
 - Para comparar original vs. modificado de forma justa, avaliar também com a recompensa/métrica original (ex.: taxa de sucesso), não só com a recompensa modificada.
 
-## Recomendação de ambiente (proposta em 2026-12-04, ainda não confirmada pelo grupo)
+## Ambiente escolhido: Taxi (decidido em 2026-12-04)
 
-**LunarLander** (`LunarLander-v3`, e `continuous=True` para ações contínuas):
-- É o ambiente do SB3 tutorial; o código de treino já está praticamente feito.
-- Tem versão discreta e contínua, o que dá mais opções de algoritmos (DQN só discreto; SAC/TD3 só contínuo; PPO/A2C ambos).
-- Cada treino leva minutos em CPU (PPO resolve em ~200-500k steps). 3 algoritmos × 2 ambientes × ~5 seeds ≈ 30 treinos, divisíveis pelas 4 máquinas.
-- Ideias de modificações:
-  - Recompensa: penalizar mais o combustível.
-  - Desafio: zona de aterragem que muda a cada episódio, ou combustível limitado.
-  - Estado: ruído nos sensores ou retirar as velocidades da observação (observabilidade parcial).
-- Usar modificações próprias (wrappers/subclasse), e não só os parâmetros já existentes (`enable_wind`, `gravity`), para haver trabalho real de customização.
+**`Taxi-v4`** (na gymnasium 1.4 o `Taxi-v3` dá erro de versão obsoleta; o v4 corrige `is_rainy`/`fickle_passenger`).
+- Grelha 5x5, 4 locais (R, G, Y, B). Observação `Discrete(500)`: um inteiro que codifica (linha, coluna, local do passageiro, destino); `env.unwrapped.decode(s)` devolve os 4 valores.
+- Ações `Discrete(6)`: sul, norte, este, oeste, apanhar, largar. Recompensa: -1 por passo, +20 entrega, -10 apanhar/largar ilegal. Limite de 200 passos.
+- Escolhido porque é mais aberto a modificações e o progresso da aprendizagem é fácil de ver (`render_mode="ansi"`/`"rgb_array"`; métricas: taxa de entrega, passos até entregar, ações ilegais).
+- Algoritmos previstos: DQN, PPO, A2C (ações discretas). O SB3 converte observações `Discrete` para one-hot automaticamente.
+- Ponto a discutir na apresentação: o Taxi original resolve-se com Q-learning tabular; as modificações devem tornar as redes neuronais justificáveis.
+- Usar modificações próprias (wrappers/subclasse), e não só os parâmetros existentes (`is_rainy`, `fickle_passenger`).
 
-Alternativas descartadas: CartPole (demasiado fácil, pouco para discutir); MountainCar (recompensa esparsa, risco de atrasar).
+Alternativas descartadas: LunarLander (o grupo quer diferenciar-se, muitos grupos vão usá-lo); FrozenLake (mais simples); CartPole (demasiado fácil); MountainCar (recompensa esparsa).
 
 Divisão sugerida: 1 pessoa nas modificações do ambiente, 2 nos treinos e na afinação dos algoritmos, 1 no script de avaliação, nos gráficos e na apresentação.
 
-**Próximo passo:** o grupo confirma o ambiente; depois escolher juntos as modificações e explicar como implementá-las com wrappers antes de escrever código.
+## Modificações decididas (2026-12-06)
+
+Código em `envs/wrappers.py`.
+1. **Estado** — `TaxiFeatureObservation` (feito): inteiro 0–499 → vetor de 11 floats (linha/4, coluna/4, one-hot passageiro (5), one-hot destino (4)). Ordinais normalizados, categóricos em one-hot.
+2. **Desafio + Estado** — combustível limitado com posto de abastecimento num canto; combustível restante na observação; o episódio acaba quando o combustível chega a zero. (por fazer)
+3. **Recompensa** — penalização forte por ficar sem combustível e/ou shaping por aproximação ao objetivo. (por fazer)
+Extra só se sobrar tempo: paredes aleatórias (exige subclasse, a tabela `P` é pré-calculada).
+
+**Próximo passo:** wrapper de combustível (explicar `gym.Wrapper` e decidir capacidade, posição do posto e se o reabastecimento é automático ou uma ação).
 
 ## Setup numa máquina nova
 
@@ -70,8 +76,9 @@ Ignorados (ver `.gitignore`): `.idea/`, HTML/`_files` do Moodle, saídas de trei
 ## Estado atual
 
 - [x] Ambiente Python configurado e testado
-- [ ] Escolher ambiente base (recomendado: LunarLander)
-- [ ] Definir e implementar modificações
+- [x] Escolher ambiente base: Taxi-v4
+- [x] Definir modificações
+- [ ] Implementar modificações (1/3: observação feita)
 - [ ] Escolher os 3 algoritmos e treinar
 - [ ] Afinação de hiperparâmetros
 - [ ] Avaliação com várias seeds e comparação
