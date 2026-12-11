@@ -78,6 +78,9 @@ Extra só se sobrar tempo: paredes aleatórias (exige subclasse, a tabela `P` é
 - Ambientes construídos sempre via `envs.make_taxi_env` (treino e avaliação iguais); `TaxiEpisodeStats` é o wrapper mais exterior.
 - Saídas: `models/<run>.zip` + `.json` (configuração), `runs/<run>/` (TensorBoard + `progress.csv`). Métricas `taxi/*`: delivery_rate, out_of_fuel_rate, original_return, episode_length, illegal_actions (média dos últimos 100 episódios).
 - `torch.set_num_threads(1)`: 1 núcleo por treino; correr vários em paralelo (6 em paralelo no portátil → ~400 passos/s cada).
+- `run_batch.py {ablation,final}`: lança vários `train.py` em paralelo (`--jobs`, por defeito metade dos núcleos lógicos), `--seeds`, `--timesteps`, `--shard i/n` para dividir entre máquinas, `--extra "..."` para argumentos comuns, `--dry-run`. Salta runs cujo `models/<run>.zip` já existe (retomar = correr outra vez). Log de cada run em `logs/<run>.log`.
+- Cada processo leva ~15–20 s só a importar o torch (custo fixo, desprezável em treinos de minutos).
+- PC de casa: i5-12400F (6 núcleos / 12 threads) → `--jobs 6` (pode testar-se 8).
 
 ## Plano até à entrega (definido em 2026-12-11)
 
