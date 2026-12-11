@@ -64,6 +64,11 @@ Código em `envs/wrappers.py`.
    - `info["original_reward"]` guarda a recompensa original (para comparar ambientes na mesma escala).
    - Testado: a soma descontada do shaping é exatamente −Φ(s₀) em episódios terminados (erro 1e-14).
    - Não é garantido que os dois juntos sejam melhores: a penalização não ajuda a exploração (o agente aleatório nunca entrega); o shaping provavelmente é o mais importante. Decidir por ablação curta com PPO (nenhum / só penalização / só shaping / ambos, 2–3 seeds).
+   - **Ideia do professor para experimentar (2026-12-11):** recompensa por progresso em vez de por potencial: **-1 por cada movimento que não aproxima do objetivo, 0 por cada movimento que aproxima**, com **penalizações diferentes para as duas fases** (fase 1: táxi → passageiro; fase 2: passageiro a bordo → destino). O professor avisou que o design da recompensa é a parte de mais tentativa e erro. Objetivo: comparar com o shaping por potencial (mesmo que não seja melhor, torna o trabalho mais robusto).
+     - Implementar como modo alternativo no `TaxiRewardShaping` (ex.: `shaping="progress"`, com `phase1_penalty`, `phase2_penalty`), e juntar como configuração extra na ablação do `run_batch.py`.
+     - Decidir: substitui o -1 por passo do Taxi original ou soma-se a ele? E as ações apanhar/largar (não são movimentos)?
+     - A comparar: não é baseado em potencial, por isso **pode mudar a política ótima** (o teorema não se aplica). Com combustível, o desvio ao posto conta como "não aproximar" e é penalizado, o que pode desincentivar abastecer. É uma boa discussão para a apresentação.
+     - Distâncias: reutilizar `grid_distances` (respeita paredes).
 Extra só se sobrar tempo: paredes aleatórias (exige subclasse, a tabela `P` é pré-calculada).
 
 ## Velocidade de treino (medido em 2026-12-11, portátil, 8 núcleos lógicos)
