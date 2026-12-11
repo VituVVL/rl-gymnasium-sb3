@@ -72,7 +72,24 @@ Extra só se sobrar tempo: paredes aleatórias (exige subclasse, a tabela `P` é
 - PPO ~250–320 passos/s, A2C ~230, DQN ~380 (1 processo, `torch.set_num_threads(1)`). Vetorizar (8 envs) quase não ajuda.
 - Estratégia: correr vários treinos em paralelo (1 processo por seed/algoritmo) e usar a máquina mais potente para os treinos pesados.
 
-**Próximo passo:** script de treino (os 3 algoritmos, ambiente original vs. modificado, seed como argumento) e ablação curta da recompensa.
+## Treino
+
+- `train.py --algo {ppo,a2c,dqn} --env {original,modified} --seed N` (ver docstring para `--timesteps`, `--hp` JSON, `--tag`, `--penalty`, `--no-shaping`, `--capacity`, `--station`).
+- Ambientes construídos sempre via `envs.make_taxi_env` (treino e avaliação iguais); `TaxiEpisodeStats` é o wrapper mais exterior.
+- Saídas: `models/<run>.zip` + `.json` (configuração), `runs/<run>/` (TensorBoard + `progress.csv`). Métricas `taxi/*`: delivery_rate, out_of_fuel_rate, original_return, episode_length, illegal_actions (média dos últimos 100 episódios).
+- `torch.set_num_threads(1)`: 1 núcleo por treino; correr vários em paralelo (6 em paralelo no portátil → ~400 passos/s cada).
+
+## Plano até à entrega (definido em 2026-12-11)
+
+1. Ablação da recompensa (PPO, 4 configs × 2–3 seeds) + ver quantos passos são precisos → fixar config final.
+2. Afinação de hiperparâmetros (grelha pequena por algoritmo, ambiente modificado).
+3. Treinos finais: 3 algoritmos × 2 ambientes × 5 seeds, divididos pelas máquinas.
+4. `evaluate.py`: episódios determinísticos com seeds fixas; taxa de entregas, retorno original, passos, sem combustível; média ± desvio entre seeds → CSV.
+5. Gráficos (curvas de aprendizagem a partir de `progress.csv`, barras das métricas finais) e GIFs de episódios (antes/depois do treino).
+6. Opcional: baseline Q-learning tabular (argumento "redes neuronais justificáveis").
+7. Apresentação.
+
+**Próximo passo:** ablação da recompensa (correr em casa, máquina mais potente).
 
 ## Setup numa máquina nova
 
