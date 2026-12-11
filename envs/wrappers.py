@@ -105,3 +105,93 @@ class TaxiFuel(gym.Wrapper):
         info["fuel"] = self.fuel
         info["out_of_fuel"] = False
         return self._augment(obs), reward, terminated, truncated, info
+
+
+def grid_distances(taxi_env) -> np.ndarray:
+    """All-pairs shortest path lengths between the 25 cells, respecting walls.
+
+    Returns an array of shape (25, 25) indexed by ``row * 5 + col``.
+    """
+    n_cells = N_ROWS * N_COLS
+    neighbours = [set() for _ in range(n_cells)]
+    for row in range(N_ROWS):
+        for col in range(N_COLS):
+            state = taxi_env.encode(row, col, 0, 1)
+            for action in MOVE_ACTIONS:
+                _, next_state, _, _ = taxi_env.P[state][action][0]
+                next_row, next_col, _, _ = taxi_env.decode(next_state)
+                neighbours[row * N_COLS + col].add(next_row * N_COLS + next_col)
+
+    dist = np.full((n_cells, n_cells), np.inf)
+    for source in range(n_cells):
+        dist[source, source] = 0
+        frontier = [source]
+        while frontier:
+            next_frontier = []
+            for cell in frontier:
+                for nb in neighbours[cell]:
+                    if dist[source, nb] == np.inf:
+                        dist[source, nb] = dist[source, cell] + 1
+                        next_frontier.append(nb)
+            frontier = next_frontier
+    return dist
+
+
+class TaxiRewardShaping(gym.Wrapper):
+    """Reward modifications for the fuel-limited Taxi.
+
+    Two independent parts, so they can be compared in an ablation:
+
+    - ``out_of_fuel_penalty``: added when ``info["out_of_fuel"]`` is True
+      (set by ``TaxiFuel``). Use 0 to disable.
+    - ``shaping``: potential-based reward shaping (Ng, Harada & Russell, 1999),
+      ``F = gamma * phi(s') - phi(s)``, with ``phi(s) = -remaining distance``
+      of the job (taxi -> passenger -> destination, or taxi -> destination once
+      the passenger is on board). phi is 0 in terminal states, so the shaping
+      does not change the optimal policy. ``gamma`` must match the agent's.
+
+    The unmodified reward is kept in ``info["original_reward"]`` so that the
+    original and modified environments can be compared on the same scale.
+    """
+
+    def __init__(
+        self,
+        env: gym.Env,
+        out_of_fuel_penalty: float = -20.0,
+        shaping: bool = True,
+        gamma: float = 0.99,
+    ):
+        super().__init__(env)
+        self.out_of_fuel_penalty = out_of_fuel_penalty
+        self.shaping = shaping
+        self.gamma = gamma
+        self._dist = grid_distances(env.unwrapped)
+        self._locs = env.unwrapped.locs
+
+    def potential(self, state: int) -> float:
+        taxi_row, taxi_col, pass_loc, dest = self.env.unwrapped.decode(state)
+        taxi_cell = taxi_row * N_COLS + taxi_col
+        dest_cell = self._locs[dest][0] * N_COLS + self._locs[dest][1]
+        if pass_loc == N_PASSENGER_LOCS - 1:  # passenger inside the taxi
+            remaining = self._dist[taxi_cell, dest_cell]
+        else:
+            pass_cell = self._locs[pass_loc][0] * N_COLS + self._locs[pass_loc][1]
+            remaining = self._dist[taxi_cell, pass_cell] + self._dist[pass_cell, dest_cell]
+        return -float(remaining)
+
+    def step(self, action):
+        phi_before = self.potential(self.env.unwrapped.s)
+        obs, reward, terminated, truncated, info = self.env.step(action)
+        info["original_reward"] = reward
+
+        if info.get("out_of_fuel", False):
+            reward += self.out_of_fuel_penalty
+
+        if self.shaping:
+            # Terminal states have potential 0; a time-limit truncation is not terminal.
+            phi_after = 0.0 if terminated else self.potential(self.env.unwrapped.s)
+            shaping_term = self.gamma * phi_after - phi_before
+            info["shaping"] = shaping_term
+            reward += shaping_term
+
+        return obs, float(reward), terminated, truncated, info

@@ -58,10 +58,21 @@ Código em `envs/wrappers.py`.
    - Regra para justificar a capacidade: **a menor capacidade em que todas as 300 tarefas iniciais continuam resolúveis** (BFS sobre (estado, combustível)). Posto (2,2) → 8 (83% das tarefas obrigam a abastecer, +0.21 passos em média vs. ótimo sem limite). Posto (0,2) → 12 (31% obrigam a abastecer, +0.64 passos). Com o posto no centro e capacidade ≥10 o limite quase não muda nada (o centro está nos caminhos mais curtos).
    - Default atual: posto (2,2), capacidade 8. Testar também (0,2)/12. Ação "abastecer" (7.ª ação) fica para testar depois.
    - Agente aleatório com capacidade 8: fica sem combustível em 100% dos episódios, 0% de entregas.
-3. **Recompensa** — penalização forte por ficar sem combustível e/ou shaping por aproximação ao objetivo. (por fazer) Necessária: sem penalização, ficar sem combustível cedo termina o episódio com retorno menos negativo do que andar às voltas.
+3. **Recompensa** — `TaxiRewardShaping(env, out_of_fuel_penalty=-20, shaping=True, gamma=0.99)` (feito, aplicar por cima de `TaxiFuel`). Duas partes independentes para ablação:
+   - Penalização ao ficar sem combustível (`0` desliga).
+   - Shaping baseado em potencial (Ng, Harada & Russell 1999): `F = γ·Φ(s') − Φ(s)`, `Φ = −distância que falta ao serviço` (táxi→passageiro→destino, ou táxi→destino com passageiro a bordo; distâncias reais com paredes). Usar a distância *total* evita castigar o "apanhar". Φ = 0 em estados terminais; truncagem por tempo não é terminal. `gamma` tem de ser igual ao do algoritmo.
+   - `info["original_reward"]` guarda a recompensa original (para comparar ambientes na mesma escala).
+   - Testado: a soma descontada do shaping é exatamente −Φ(s₀) em episódios terminados (erro 1e-14).
+   - Não é garantido que os dois juntos sejam melhores: a penalização não ajuda a exploração (o agente aleatório nunca entrega); o shaping provavelmente é o mais importante. Decidir por ablação curta com PPO (nenhum / só penalização / só shaping / ambos, 2–3 seeds).
 Extra só se sobrar tempo: paredes aleatórias (exige subclasse, a tabela `P` é pré-calculada).
 
-**Próximo passo:** wrapper de recompensa (modificação 3).
+## Velocidade de treino (medido em 2026-12-11, portátil, 8 núcleos lógicos)
+
+- O ambiente modificado faz ~6.700 passos/s; o gargalo é a rede neuronal (PyTorch em CPU), não o ambiente.
+- PPO ~250–320 passos/s, A2C ~230, DQN ~380 (1 processo, `torch.set_num_threads(1)`). Vetorizar (8 envs) quase não ajuda.
+- Estratégia: correr vários treinos em paralelo (1 processo por seed/algoritmo) e usar a máquina mais potente para os treinos pesados.
+
+**Próximo passo:** script de treino (os 3 algoritmos, ambiente original vs. modificado, seed como argumento) e ablação curta da recompensa.
 
 ## Setup numa máquina nova
 
@@ -81,7 +92,7 @@ Ignorados (ver `.gitignore`): `.idea/`, HTML/`_files` do Moodle, saídas de trei
 - [x] Ambiente Python configurado e testado
 - [x] Escolher ambiente base: Taxi-v4
 - [x] Definir modificações
-- [ ] Implementar modificações (2/3: observação e combustível feitos)
+- [x] Implementar modificações (observação, combustível, recompensa)
 - [ ] Escolher os 3 algoritmos e treinar
 - [ ] Afinação de hiperparâmetros
 - [ ] Avaliação com várias seeds e comparação
