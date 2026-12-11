@@ -56,7 +56,7 @@ class TaxiMetricsCallback(BaseCallback):
         return True
 
 
-def parse_args():
+def parse_args(argv: list[str] | None = None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--algo", choices=ALGORITHMS, required=True)
     parser.add_argument("--env", choices=ENV_VARIANTS, required=True)
@@ -70,7 +70,7 @@ def parse_args():
     parser.add_argument("--station", type=int, nargs=2, default=[2, 2], metavar=("ROW", "COL"))
     parser.add_argument("--penalty", type=float, default=-20.0, help="out-of-fuel penalty (0 disables)")
     parser.add_argument("--no-shaping", action="store_true", help="disable potential-based shaping")
-    return parser.parse_args()
+    return parser.parse_args(argv)
 
 
 def run_name(args) -> str:
