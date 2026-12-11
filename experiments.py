@@ -1,0 +1,327 @@
+"""Shared experiment protocol for the Taxi RL project.
+
+Examples (from repository root):
+    python experiments.py --stage smoke --env original
+    python experiments.py --env original --dry-run
+    python experiments.py --env original
+    python experiments.py --stage select
+    python experiments.py --stage final --env original
+
+Use --env-factory module:function --env-name NAME for new environments.
+"""
+
+import argparse
+import csv
+import importlib
+import json
+import statistics
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parent
+RUNS = ROOT / "runs" / "baseline_pipeline"
+DEFAULT_SELECTION = ROOT / "experiment_selection.json"
+
+# Single source of truth for both original and modified environments.
+CONFIGURATIONS = {
+    "DQN": {
+        "default": {},
+        "exploration_03": {"exploration_fraction": 0.3},
+        "exploration_05": {"exploration_fraction": 0.5},
+    },
+    "PPO": {
+        "default": {},
+        "lr_0001": {"learning_rate": 0.0001},
+        "lr_001": {"learning_rate": 0.001},
+    },
+    "A2C": {
+        "default": {},
+        "lr_0003": {"learning_rate": 0.0003},
+        "lr_001": {"learning_rate": 0.001},
+    },
+}
+
+# The pilot seed is deliberately excluded from the final training seeds.
+PROTOCOL = {
+    "smoke": {
+        "total_timesteps": 2_000,
+        "seeds": [42],
+        "eval_freq": 1_000,
+        "n_periodic_episodes": 5,
+        "save_freq": 1_000,
+        "n_final_episodes": 10,
+        "periodic_first_seed": 12_000,
+        "final_first_seed": 20_000,
+    },
+    "pilot": {
+        "total_timesteps": 1_000_000,
+        "seeds": [42],
+        "eval_freq": 50_000,
+        "n_periodic_episodes": 100,
+        "save_freq": 250_000,
+        "n_final_episodes": 1_000,
+        "periodic_first_seed": 12_000,
+        "final_first_seed": 20_000,
+    },
+    "final": {
+        "total_timesteps": 1_000_000,
+        "seeds": [43, 44, 45],
+        "eval_freq": 50_000,
+        "n_periodic_episodes": 100,
+        "save_freq": 250_000,
+        "n_final_episodes": 1_000,
+        "periodic_first_seed": 12_000,
+        "final_first_seed": 30_000,
+    },
+}
+
+
+def import_callable(spec):
+    module, separator, name = spec.partition(":")
+    if not separator or not module or not name:
+        raise ValueError("Use module:function syntax")
+    function = getattr(importlib.import_module(module), name)
+    if not callable(function):
+        raise TypeError(f"Not callable: {spec}")
+    return function
+
+
+def read_summary(path):
+    with path.open(newline="", encoding="utf-8") as file:
+        rows = list(csv.DictReader(file))
+    if len(rows) != 1:
+        raise ValueError(f"Expected one summary row: {path}")
+    return rows[0]
+
+
+def run_directory(stage, env_name, algorithm, config_name, seed):
+    steps = PROTOCOL[stage]["total_timesteps"]
+    return RUNS / stage / f"{env_name}_{algorithm}_{config_name}_seed{seed}_{steps}"
+
+
+def read_selection(path):
+    with path.open(encoding="utf-8") as file:
+        selection = json.load(file)
+    chosen = selection["selected"]
+    if set(chosen) != set(CONFIGURATIONS):
+        raise ValueError("Selection must contain DQN, PPO and A2C")
+    for algorithm, name in chosen.items():
+        if name not in CONFIGURATIONS[algorithm]:
+            raise ValueError(f"Unknown configuration: {algorithm}/{name}")
+    return chosen
+
+
+def build_plan(stage, algorithms, selected=None):
+    plan = []
+    # Run defaults for all algorithms before their alternatives.
+    names_by_algorithm = {}
+    for algorithm in algorithms:
+        configs = CONFIGURATIONS[algorithm]
+        if stage == "smoke":
+            names = ["default"]
+        elif stage == "pilot":
+            names = list(configs)
+        else:
+            # Keep the default control and the selected configuration.
+            # Do not train the same configuration twice if default wins.
+            names = list(dict.fromkeys(["default", selected[algorithm]]))
+        names_by_algorithm[algorithm] = names
+    for index in range(max(map(len, names_by_algorithm.values()))):
+        for algorithm, names in names_by_algorithm.items():
+            if index >= len(names):
+                continue
+            name = names[index]
+            for seed in PROTOCOL[stage]["seeds"]:
+                plan.append((algorithm, name, seed, dict(CONFIGURATIONS[algorithm][name])))
+    return plan
+
+
+def expected_config(stage, env_name, algorithm, name, seed, hyperparameters):
+    settings = PROTOCOL[stage]
+    return {
+        "algorithm": algorithm,
+        "environment": env_name,
+        "seed": seed,
+        "config_name": name,
+        "hyperparameters": hyperparameters,
+        "total_timesteps": settings["total_timesteps"],
+        "eval_freq": settings["eval_freq"],
+        "n_periodic_episodes": settings["n_periodic_episodes"],
+        "periodic_first_seed": settings["periodic_first_seed"],
+        "save_freq": settings["save_freq"],
+        "n_final_episodes": settings["n_final_episodes"],
+        "final_first_seed": settings["final_first_seed"],
+    }
+
+
+def check_completed(run_dir, expected):
+    """Never silently reuse incomplete runs or results from other settings."""
+    if not run_dir.exists():
+        return False
+    needed = ["config.json", "summary.csv", "evaluation.csv",
+              "learning_curve.csv", "train.monitor.csv", "final_model.zip"]
+    if not all((run_dir / name).is_file() for name in needed):
+        raise RuntimeError(f"Incomplete run: {run_dir}\n"
+                           "Move this directory aside before retrying.")
+    with (run_dir / "config.json").open(encoding="utf-8") as file:
+        actual = json.load(file)
+    differences = [key for key, value in expected.items() if actual.get(key) != value]
+    if differences:
+        raise RuntimeError(f"Existing run has different settings ({differences}): {run_dir}")
+    summary = read_summary(run_dir / "summary.csv")
+    if int(summary["timesteps"]) < expected["total_timesteps"]:
+        raise RuntimeError(f"Run did not reach requested training budget: {run_dir}")
+    return True
+
+
+def select_from_original(path):
+    """Select once using original pilot validation results, not final test data."""
+    selected = {}
+    scores = {}
+    for algorithm, configs in CONFIGURATIONS.items():
+        candidates = []
+        for name, hyperparameters in configs.items():
+            run_dir = run_directory("pilot", "original", algorithm, name, 42)
+            expected = expected_config("pilot", "original", algorithm, name, 42, hyperparameters)
+            if not check_completed(run_dir, expected):
+                raise FileNotFoundError(f"Missing original pilot run: {run_dir}")
+            row = read_summary(run_dir / "summary.csv")
+            candidates.append({
+                "config": name,
+                "success_rate": float(row["success_rate"]),
+                "mean_reward": float(row["mean_reward"]),
+                "mean_steps": float(row["mean_steps"]),
+            })
+        # Primary task metric: delivery success. Break ties with reward,
+        # then episode length; preserve default on exact ties.
+        best = max(candidates, key=lambda x: (x["success_rate"], x["mean_reward"], -x["mean_steps"]))
+        selected[algorithm] = best["config"]
+        scores[algorithm] = candidates
+    document = {
+        "selection_environment": "original",
+        "selection_stage": "pilot",
+        "selection_seed": 42,
+        "criterion": "highest success rate, then highest reward, then lowest mean steps; default on exact tie",
+        "selected": selected,
+        "pilot_scores": scores,
+    }
+    # Avoid replacing a selection once shared with the group.
+    if path.exists():
+        with path.open(encoding="utf-8") as file:
+            old = json.load(file)
+        if old != document:
+            raise FileExistsError(f"Selection already exists with different contents: {path}")
+    else:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("w", encoding="utf-8") as file:
+            json.dump(document, file, indent=2)
+            file.write("\n")
+    print(json.dumps(selected, indent=2))
+    print(f"Share this file with the group: {path}")
+
+
+def write_csv(path, rows):
+    if not rows:
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", newline="", encoding="utf-8") as file:
+        writer = csv.DictWriter(file, fieldnames=list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+def collect_summaries(stage, env_name):
+    """Export all completed runs for this environment, including other algos."""
+    rows = []
+    stage_dir = RUNS / stage
+    for path in sorted(stage_dir.glob(f"{env_name}_*/summary.csv")):
+        row = read_summary(path)
+        if row.get("environment") == env_name:
+            rows.append(row)
+    if not rows:
+        return
+    write_csv(stage_dir / f"summary_{env_name}.csv", rows)
+    # Aggregate across independently trained models, not across episodes.
+    groups = {}
+    for row in rows:
+        key = (row["algorithm"], row["config"])
+        groups.setdefault(key, []).append(row)
+    aggregates = []
+    metrics = ["mean_reward", "success_rate", "mean_steps",
+               "fuel_exhaustion_rate", "training_time"]
+    for (algorithm, config), group in sorted(groups.items()):
+        aggregate = {"environment": env_name, "algorithm": algorithm,
+                     "config": config, "n_training_seeds": len(group)}
+        for metric in metrics:
+            values = [float(row[metric]) for row in group]
+            aggregate[f"{metric}_mean"] = statistics.mean(values)
+            aggregate[f"{metric}_std"] = statistics.stdev(values) if len(values) > 1 else ""
+        aggregates.append(aggregate)
+    write_csv(stage_dir / f"aggregate_{env_name}.csv", aggregates)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__,
+                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--stage", choices=["smoke", "pilot", "select", "final"], default="pilot")
+    parser.add_argument("--env", choices=["original", "features", "fuel"], default="original")
+    parser.add_argument("--env-factory", help="New environment factory: module:function")
+    parser.add_argument("--env-name", help="Unique name for custom environment")
+    parser.add_argument("--success-fn", help="Optional custom success rule: module:function")
+    parser.add_argument("--algorithms", nargs="+", choices=list(CONFIGURATIONS),
+                        default=list(CONFIGURATIONS))
+    parser.add_argument("--selection", type=Path, default=DEFAULT_SELECTION)
+    parser.add_argument("--dry-run", action="store_true", help="Print plan without training")
+    args = parser.parse_args()
+
+    if args.stage == "select":
+        if args.dry_run:
+            parser.error("--dry-run is for training stages")
+        select_from_original(args.selection)
+        return
+    if bool(args.env_factory) != bool(args.env_name):
+        parser.error("--env-factory and --env-name must be provided together")
+    if args.env_name and (not args.env_name.replace("_", "").replace("-", "").isalnum()
+                          or args.env_name in ("original", "features", "fuel")):
+        parser.error("Use a unique custom environment name with letters, digits, _ or -")
+    env_name = args.env_name or args.env
+    selected = read_selection(args.selection) if args.stage == "final" else None
+    plan = build_plan(args.stage, list(dict.fromkeys(args.algorithms)), selected)
+    settings = PROTOCOL[args.stage]
+    print(f"Stage: {args.stage} | Environment: {env_name} | Runs: {len(plan)}", flush=True)
+    print(f"Requested training steps per run: {settings['total_timesteps']:,}", flush=True)
+    for i, (algorithm, name, seed, hyperparameters) in enumerate(plan, 1):
+        print(f"{i:2d}. {algorithm:3s} | {name:16s} | seed={seed} | {hyperparameters}", flush=True)
+    if args.dry_run:
+        return
+
+    # Lazy import allows --help, --dry-run and --stage select without RL dependencies.
+    from baseline_pipeline import (train_agent, taxi_success, make_original_env,
+                                   make_features_env, make_fuel_env)
+    factories = {"original": make_original_env, "features": make_features_env,
+                 "fuel": make_fuel_env}
+    factory = import_callable(args.env_factory) if args.env_factory else factories[args.env]
+    success_fn = import_callable(args.success_fn) if args.success_fn else taxi_success
+    if args.env_factory and not args.success_fn:
+        print("WARNING: confirm custom environment uses is_success/out_of_fuel "
+              "or that terminated exclusively represents delivery.", flush=True)
+    stage_dir = RUNS / args.stage
+    training_settings = {key: value for key, value in settings.items() if key != "seeds"}
+    for i, (algorithm, name, seed, hyperparameters) in enumerate(plan, 1):
+        run_dir = run_directory(args.stage, env_name, algorithm, name, seed)
+        expected = expected_config(args.stage, env_name, algorithm, name, seed, hyperparameters)
+        # Match the saved factory name as well as numerical settings.
+        expected["env_factory"] = getattr(factory, "__qualname__", repr(factory))
+        if check_completed(run_dir, expected):
+            print(f"[{i}/{len(plan)}] Already completed: {run_dir.name}", flush=True)
+        else:
+            print(f"\n[{i}/{len(plan)}] Starting: {run_dir.name}", flush=True)
+            train_agent(algorithm=algorithm, seed=seed, hyperparameters=hyperparameters,
+                        config_name=name, env_factory=factory, env_name=env_name,
+                        success_fn=success_fn, results_dir=stage_dir, **training_settings)
+        collect_summaries(args.stage, env_name)
+    print(f"\nFinished. Results: {stage_dir}", flush=True)
+
+
+if __name__ == "__main__":
+    main()
