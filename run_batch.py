@@ -3,11 +3,16 @@
 Batches:
     ablation  PPO on the modified env with the 4 reward configurations
               (no penalty/no shaping, penalty only, shaping only, both)
+    ladder    PPO adding one modification at a time:
+              original -> +features -> +features+fuel -> +features+fuel+reward
+    single    PPO with each modification on its own: features / fuel / reward
+              (with the ladder, it shows the effect of each change in isolation)
     final     every algorithm (PPO, A2C, DQN) on both envs (original, modified)
 
 Examples:
     python run_batch.py ablation --dry-run              # list the runs, train nothing
     python run_batch.py ablation --seeds 0 1 2 --jobs 6
+    python run_batch.py ladder --seeds 0 1 2 --algo dqn # the ladder with another algorithm
     python run_batch.py final --seeds 0 1 2 3 4 --shard 0/4   # this machine's quarter
     python run_batch.py final --extra "--penalty 0"     # extra args for every run
 
@@ -35,17 +40,25 @@ ABLATION_CONFIGS = (
     ["--penalty", "0"],
     ["--penalty", "-20"],
 )
+LADDER_MODS = ([], ["features"], ["features", "fuel"], ["features", "fuel", "reward"])
+SINGLE_MODS = (["features"], ["fuel"], ["reward"])
+BATCHES = ("ablation", "ladder", "single", "final")
 
 
-def build_runs(batch: str, seeds: list[int], timesteps: int, extra: list[str]) -> list[list[str]]:
+def build_runs(batch: str, seeds: list[int], timesteps: int, extra: list[str], algo: str = "ppo") -> list[list[str]]:
     """Return the train.py argument list of every run in the batch."""
     common = ["--timesteps", str(timesteps), *extra]
     runs = []
     if batch == "ablation":
         for config in ABLATION_CONFIGS:
             for seed in seeds:
-                runs.append(["--algo", "ppo", "--env", "modified", "--seed", str(seed),
+                runs.append(["--algo", algo, "--env", "modified", "--seed", str(seed),
                              "--tag", "ablation", *config, *common])
+    elif batch in ("ladder", "single"):
+        for mods in LADDER_MODS if batch == "ladder" else SINGLE_MODS:
+            for seed in seeds:
+                runs.append(["--algo", algo, "--mods", *mods, "--seed", str(seed),
+                             "--tag", "mods", *common])
     elif batch == "final":
         for algo in ALGOS:
             for env in ENVS:
@@ -73,7 +86,8 @@ def run_one(train_args: list[str], name: str) -> tuple[str, int, float]:
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("batch", choices=("ablation", "final"))
+    parser.add_argument("batch", choices=BATCHES)
+    parser.add_argument("--algo", choices=ALGOS, default="ppo", help="algorithm for ablation/ladder/single")
     parser.add_argument("--seeds", type=int, nargs="+", default=[0, 1, 2])
     parser.add_argument("--timesteps", type=int, default=200_000)
     parser.add_argument("--jobs", type=int, default=max(1, (os.cpu_count() or 2) // 2),
@@ -84,7 +98,7 @@ def main():
     parser.add_argument("--dry-run", action="store_true", help="only list the runs")
     args = parser.parse_args()
 
-    all_runs = build_runs(args.batch, args.seeds, args.timesteps, shlex.split(args.extra))
+    all_runs = build_runs(args.batch, args.seeds, args.timesteps, shlex.split(args.extra), args.algo)
     index, total = args.shard
     runs = all_runs[index::total]
 

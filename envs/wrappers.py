@@ -40,6 +40,25 @@ class TaxiFeatureObservation(gym.ObservationWrapper):
         return features
 
 
+class TaxiOneHotObservation(gym.ObservationWrapper):
+    """Encode the original integer state as a one-hot vector of length 500.
+
+    This is the same representation SB3 builds internally for a Discrete
+    observation, so it adds no information. It only exists so that ``TaxiFuel``
+    can append the fuel level when the feature observation is not used.
+    """
+
+    def __init__(self, env: gym.Env):
+        super().__init__(env)
+        self.n_states = int(env.observation_space.n)
+        self.observation_space = gym.spaces.Box(low=0.0, high=1.0, shape=(self.n_states,), dtype=np.float32)
+
+    def observation(self, obs: int) -> np.ndarray:
+        one_hot = np.zeros(self.n_states, dtype=np.float32)
+        one_hot[obs] = 1.0
+        return one_hot
+
+
 class TaxiFuel(gym.Wrapper):
     """Limited fuel with an automatic refuelling station.
 
@@ -50,13 +69,15 @@ class TaxiFuel(gym.Wrapper):
       ``info["out_of_fuel"] = True``). The reward is not changed here.
     - The remaining fuel, scaled to [0, 1], is appended to the observation,
       so this wrapper must be applied on top of a Box observation
-      (e.g. ``TaxiFeatureObservation``).
+      (``TaxiFeatureObservation`` or ``TaxiOneHotObservation``).
     """
 
     def __init__(self, env: gym.Env, capacity: int = 8, station: tuple[int, int] = (2, 2)):
         super().__init__(env)
         if not isinstance(env.observation_space, gym.spaces.Box):
-            raise TypeError("TaxiFuel needs a Box observation; wrap with TaxiFeatureObservation first.")
+            raise TypeError(
+                "TaxiFuel needs a Box observation; wrap with TaxiFeatureObservation or TaxiOneHotObservation first."
+            )
         if capacity < 1:
             raise ValueError("capacity must be >= 1")
 

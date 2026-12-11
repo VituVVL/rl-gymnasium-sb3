@@ -1,11 +1,19 @@
-"""Train one SB3 agent on the original or the modified Taxi environment.
+"""Train one SB3 agent on the original, the modified, or a partially modified Taxi.
 
 Each call trains a single (algorithm, environment, seed) combination, so runs
 can be split across machines or launched in parallel.
 
+The environment is chosen with a preset (--env original / modified) or with an
+explicit list of modifications (--mods), which can be combined freely:
+    features  feature observation instead of the encoded integer state
+    fuel      limited fuel with a refuelling station
+    reward    out-of-fuel penalty and/or potential-based shaping
+
 Examples:
     python train.py --algo ppo --env modified --seed 0
     python train.py --algo dqn --env original --seed 1 --timesteps 300000
+    python train.py --algo ppo --mods features fuel --seed 0
+    python train.py --algo ppo --mods reward --no-shaping --seed 0
     python train.py --algo ppo --env modified --seed 0 --penalty 0 --no-shaping --tag ablation
     python train.py --algo ppo --env modified --seed 0 --hp '{"learning_rate": 0.001, "ent_coef": 0.01}'
 
@@ -27,7 +35,7 @@ from stable_baselines3.common.callbacks import BaseCallback
 from stable_baselines3.common.env_util import make_vec_env
 from stable_baselines3.common.logger import configure
 
-from envs import ENV_VARIANTS, make_taxi_env
+from envs import ENV_VARIANTS, MODIFICATIONS, env_label, make_taxi_env, resolve_mods
 
 ALGORITHMS = {"ppo": PPO, "a2c": A2C, "dqn": DQN}
 DEFAULT_GAMMA = 0.99
@@ -59,7 +67,9 @@ class TaxiMetricsCallback(BaseCallback):
 def parse_args(argv: list[str] | None = None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--algo", choices=ALGORITHMS, required=True)
-    parser.add_argument("--env", choices=ENV_VARIANTS, required=True)
+    env_group = parser.add_mutually_exclusive_group(required=True)
+    env_group.add_argument("--env", choices=ENV_VARIANTS, help="preset: original (no mods) or modified (all mods)")
+    env_group.add_argument("--mods", nargs="*", choices=MODIFICATIONS, help="explicit list of modifications")
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--timesteps", type=int, default=200_000)
     parser.add_argument("--n-envs", type=int, default=1, help="parallel environments inside one run")
@@ -70,13 +80,18 @@ def parse_args(argv: list[str] | None = None):
     parser.add_argument("--station", type=int, nargs=2, default=[2, 2], metavar=("ROW", "COL"))
     parser.add_argument("--penalty", type=float, default=-20.0, help="out-of-fuel penalty (0 disables)")
     parser.add_argument("--no-shaping", action="store_true", help="disable potential-based shaping")
-    return parser.parse_args(argv)
+    args = parser.parse_args(argv)
+    args.mods = resolve_mods(args.mods, args.env)
+    return args
 
 
 def run_name(args) -> str:
-    parts = [args.algo, args.env]
-    if args.env == "modified":
-        parts.append(f"pen{abs(args.penalty):g}" + ("" if args.no_shaping else "-shp"))
+    parts = [args.algo, env_label(args.mods)]
+    if "reward" in args.mods:
+        if "fuel" in args.mods:  # the out-of-fuel penalty only matters with fuel
+            parts.append(f"pen{abs(args.penalty):g}" + ("" if args.no_shaping else "-shp"))
+        else:
+            parts.append("noshp" if args.no_shaping else "shp")
     if args.tag:
         parts.append(args.tag)
     parts.append(f"s{args.seed}")
@@ -88,15 +103,11 @@ def main():
     torch.set_num_threads(1)  # one core per run, so several runs can go in parallel
 
     gamma = args.hp.get("gamma", DEFAULT_GAMMA)  # shaping must use the agent's gamma
-    env_kwargs = dict(variant=args.env)
-    if args.env == "modified":
-        env_kwargs.update(
-            capacity=args.capacity,
-            station=tuple(args.station),
-            out_of_fuel_penalty=args.penalty,
-            shaping=not args.no_shaping,
-            gamma=gamma,
-        )
+    env_kwargs = dict(mods=list(args.mods))
+    if "fuel" in args.mods:
+        env_kwargs.update(capacity=args.capacity, station=tuple(args.station))
+    if "reward" in args.mods:
+        env_kwargs.update(out_of_fuel_penalty=args.penalty, shaping=not args.no_shaping, gamma=gamma)
 
     name = run_name(args)
     log_dir = Path("runs") / name

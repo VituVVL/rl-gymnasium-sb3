@@ -80,6 +80,10 @@ Extra só se sobrar tempo: paredes aleatórias (exige subclasse, a tabela `P` é
 ## Treino
 
 - `train.py --algo {ppo,a2c,dqn} --env {original,modified} --seed N` (ver docstring para `--timesteps`, `--hp` JSON, `--tag`, `--penalty`, `--no-shaping`, `--capacity`, `--station`).
+- **Modificações independentes** (pedido do Joe, 2026-12-11): `--mods features fuel reward` (qualquer subconjunto) em vez de `--env`; `--env original` = nenhuma, `--env modified` = todas. Em `make_taxi_env(mods=[...])` igual (`make_taxi_env("original")` continua a funcionar). Combustível sem `features` usa `TaxiOneHotObservation` (one-hot de 500, a mesma representação que o SB3 usa no original) e acrescenta o combustível (501 valores).
+- Nomes dos runs: `<algo>_<original|modified|features+fuel|...>[_pen20-shp|_shp]_<tag>_s<seed>`.
+- Lotes extra no `run_batch.py`: `ladder` (original → +features → +fuel → +reward, cumulativo) e `single` (cada modificação sozinha); `--algo` escolhe o algoritmo (PPO por defeito).
+- Divisão de trabalho: o Joe está a fazer a pipeline de treino/avaliação no ambiente original (resultados de referência) na branch dele; foi-lhe sugerido usar `train.py`/`run_batch.py` e focar-se no `evaluate.py` e nos gráficos.
 - Ambientes construídos sempre via `envs.make_taxi_env` (treino e avaliação iguais); `TaxiEpisodeStats` é o wrapper mais exterior.
 - Saídas: `models/<run>.zip` + `.json` (configuração), `runs/<run>/` (TensorBoard + `progress.csv`). Métricas `taxi/*`: delivery_rate, out_of_fuel_rate, original_return, episode_length, illegal_actions (média dos últimos 100 episódios).
 - `torch.set_num_threads(1)`: 1 núcleo por treino; correr vários em paralelo (6 em paralelo no portátil → ~400 passos/s cada).

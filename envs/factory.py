@@ -1,15 +1,62 @@
-"""Single place where the original and modified Taxi environments are built."""
+"""Single place where the Taxi environments are built.
+
+The three modifications can be switched on and off independently:
+
+    features  feature observation instead of the encoded integer state
+    fuel      limited fuel with a refuelling station (fuel level in the observation)
+    reward    out-of-fuel penalty and/or potential-based shaping
+
+Presets: "original" = no modifications, "modified" = all three.
+"""
+
+from collections.abc import Iterable
 
 import gymnasium as gym
 
-from envs.wrappers import TaxiEpisodeStats, TaxiFeatureObservation, TaxiFuel, TaxiRewardShaping
+from envs.wrappers import (
+    TaxiEpisodeStats,
+    TaxiFeatureObservation,
+    TaxiFuel,
+    TaxiOneHotObservation,
+    TaxiRewardShaping,
+)
 
 ENV_ID = "Taxi-v4"
-ENV_VARIANTS = ("original", "modified")
+MODIFICATIONS = ("features", "fuel", "reward")  # also the order in which they are applied
+PRESETS = {"original": (), "modified": MODIFICATIONS}
+ENV_VARIANTS = tuple(PRESETS)
+
+
+def resolve_mods(mods: Iterable[str] | None = None, variant: str | None = None) -> tuple[str, ...]:
+    """Turn a preset name or a list of modifications into a canonical, ordered tuple."""
+    if isinstance(mods, str):  # make_taxi_env("original") keeps working
+        mods, variant = (None, mods) if variant is None else (mods, variant)
+    if mods is not None and variant is not None:
+        raise ValueError("give either mods or variant, not both")
+    if mods is None:
+        variant = variant or "modified"
+        if variant not in PRESETS:
+            raise ValueError(f"variant must be one of {ENV_VARIANTS}, got {variant!r}")
+        mods = PRESETS[variant]
+    unknown = set(mods) - set(MODIFICATIONS)
+    if unknown:
+        raise ValueError(f"unknown modifications {sorted(unknown)}; choose from {MODIFICATIONS}")
+    return tuple(m for m in MODIFICATIONS if m in mods)
+
+
+def env_label(mods: Iterable[str]) -> str:
+    """Short name used in run names: original, modified, or e.g. features+fuel."""
+    mods = resolve_mods(mods)
+    for name, preset in PRESETS.items():
+        if mods == preset:
+            return name
+    return "+".join(mods)
 
 
 def make_taxi_env(
-    variant: str = "modified",
+    mods: Iterable[str] | None = None,
+    *,
+    variant: str | None = None,
     capacity: int = 8,
     station: tuple[int, int] = (2, 2),
     out_of_fuel_penalty: float = -20.0,
@@ -17,17 +64,22 @@ def make_taxi_env(
     gamma: float = 0.99,
     render_mode: str | None = None,
 ) -> gym.Env:
-    """Build the original Taxi or the modified one, both with episode stats.
+    """Build a Taxi environment with the chosen modifications, plus episode stats.
 
-    original: Taxi-v4 unchanged (Discrete(500) observation).
-    modified: feature observation + limited fuel + reward modifications.
+    Either ``mods`` (e.g. ``["features", "fuel"]``) or ``variant``
+    ("original" / "modified") can be given; with neither, all modifications are used.
     ``gamma`` must be the same as the agent's discount factor (used by shaping).
     """
+    mods = resolve_mods(mods, variant)
     env = gym.make(ENV_ID, render_mode=render_mode)
-    if variant == "modified":
+
+    if "features" in mods:
         env = TaxiFeatureObservation(env)
+    if "fuel" in mods:
+        if "features" not in mods:
+            env = TaxiOneHotObservation(env)  # fuel needs a vector to append to
         env = TaxiFuel(env, capacity=capacity, station=station)
+    if "reward" in mods:
         env = TaxiRewardShaping(env, out_of_fuel_penalty=out_of_fuel_penalty, shaping=shaping, gamma=gamma)
-    elif variant != "original":
-        raise ValueError(f"variant must be one of {ENV_VARIANTS}, got {variant!r}")
+
     return TaxiEpisodeStats(env)
