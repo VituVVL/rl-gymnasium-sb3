@@ -195,3 +195,45 @@ class TaxiRewardShaping(gym.Wrapper):
             reward += shaping_term
 
         return obs, float(reward), terminated, truncated, info
+
+
+DELIVERY_REWARD = 20
+
+
+class TaxiEpisodeStats(gym.Wrapper):
+    """Collect task metrics that do not depend on the reward design.
+
+    Must be the outermost Taxi wrapper. At the end of every episode it adds
+    ``info["episode_stats"]`` with:
+
+    - ``original_return``: sum of the original Taxi rewards
+    - ``delivered``: whether the passenger was dropped at the destination
+    - ``out_of_fuel``: whether the episode ended with an empty tank
+    - ``length``: number of steps
+    - ``illegal_actions``: number of illegal pickups/dropoffs (reward -10)
+
+    Works with the original environment too, where the reward is the original.
+    """
+
+    def reset(self, **kwargs):
+        self._original_return = 0.0
+        self._length = 0
+        self._illegal = 0
+        return self.env.reset(**kwargs)
+
+    def step(self, action):
+        obs, reward, terminated, truncated, info = self.env.step(action)
+        original = info.get("original_reward", reward)
+        self._original_return += original
+        self._length += 1
+        self._illegal += int(original == -10)
+
+        if terminated or truncated:
+            info["episode_stats"] = {
+                "original_return": self._original_return,
+                "delivered": bool(terminated and original == DELIVERY_REWARD),
+                "out_of_fuel": bool(info.get("out_of_fuel", False)),
+                "length": self._length,
+                "illegal_actions": self._illegal,
+            }
+        return obs, reward, terminated, truncated, info
