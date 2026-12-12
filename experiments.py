@@ -76,6 +76,12 @@ PROTOCOL = {
 }
 
 
+# Same names as baseline_pipeline.ENV_FACTORIES (kept here so that --dry-run
+# and --stage select work without importing the RL libraries).
+# modified = features + fuel + reward shaping (envs.factory.make_modified_env).
+ENVIRONMENTS = ["original", "features", "fuel", "modified"]
+
+
 def import_callable(spec):
     module, separator, name = spec.partition(":")
     if not separator or not module or not name:
@@ -237,9 +243,16 @@ def collect_summaries(stage, env_name):
     for path in sorted(stage_dir.glob(f"{env_name}_*/summary.csv")):
         row = read_summary(path)
         if row.get("environment") == env_name:
+            # Runs made before mean_original_reward existed had no reward
+            # wrapper, so their original reward is the environment reward.
+            if not row.get("mean_original_reward"):
+                row["mean_original_reward"] = row["mean_reward"]
             rows.append(row)
     if not rows:
         return
+    # Old and new runs may have their columns in a different order.
+    fieldnames = list(dict.fromkeys(key for row in rows for key in row))
+    rows = [{key: row.get(key, "") for key in fieldnames} for row in rows]
     write_csv(stage_dir / f"summary_{env_name}.csv", rows)
     # Aggregate across independently trained models, not across episodes.
     groups = {}
@@ -247,7 +260,7 @@ def collect_summaries(stage, env_name):
         key = (row["algorithm"], row["config"])
         groups.setdefault(key, []).append(row)
     aggregates = []
-    metrics = ["mean_reward", "success_rate", "mean_steps",
+    metrics = ["mean_reward", "mean_original_reward", "success_rate", "mean_steps",
                "fuel_exhaustion_rate", "training_time"]
     for (algorithm, config), group in sorted(groups.items()):
         aggregate = {"environment": env_name, "algorithm": algorithm,
@@ -264,7 +277,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--stage", choices=["smoke", "pilot", "select", "final"], default="pilot")
-    parser.add_argument("--env", choices=["original", "features", "fuel"], default="original")
+    parser.add_argument("--env", choices=ENVIRONMENTS, default="original")
     parser.add_argument("--env-factory", help="New environment factory: module:function")
     parser.add_argument("--env-name", help="Unique name for custom environment")
     parser.add_argument("--success-fn", help="Optional custom success rule: module:function")
@@ -282,7 +295,7 @@ def main():
     if bool(args.env_factory) != bool(args.env_name):
         parser.error("--env-factory and --env-name must be provided together")
     if args.env_name and (not args.env_name.replace("_", "").replace("-", "").isalnum()
-                          or args.env_name in ("original", "features", "fuel")):
+                          or args.env_name in ENVIRONMENTS):
         parser.error("Use a unique custom environment name with letters, digits, _ or -")
     env_name = args.env_name or args.env
     selected = read_selection(args.selection) if args.stage == "final" else None
@@ -296,11 +309,8 @@ def main():
         return
 
     # Lazy import allows --help, --dry-run and --stage select without RL dependencies.
-    from baseline_pipeline import (train_agent, taxi_success, make_original_env,
-                                   make_features_env, make_fuel_env)
-    factories = {"original": make_original_env, "features": make_features_env,
-                 "fuel": make_fuel_env}
-    factory = import_callable(args.env_factory) if args.env_factory else factories[args.env]
+    from baseline_pipeline import ENV_FACTORIES, train_agent, taxi_success
+    factory = import_callable(args.env_factory) if args.env_factory else ENV_FACTORIES[args.env]
     success_fn = import_callable(args.success_fn) if args.success_fn else taxi_success
     if args.env_factory and not args.success_fn:
         print("WARNING: confirm custom environment uses is_success/out_of_fuel "

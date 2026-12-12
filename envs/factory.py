@@ -83,3 +83,13 @@ def make_taxi_env(
         env = TaxiRewardShaping(env, out_of_fuel_penalty=out_of_fuel_penalty, shaping=shaping, gamma=gamma)
 
     return TaxiEpisodeStats(env)
+
+
+def make_modified_env(gamma: float = 0.99) -> gym.Env:
+    """Fully modified Taxi (features + fuel + reward) with the default settings.
+
+    Zero-argument factory with a stable name, used by the shared experiment
+    pipeline (experiments.py --env modified). The pipeline passes the agent's
+    ``gamma`` so the potential-based shaping matches it.
+    """
+    return make_taxi_env(variant="modified", gamma=gamma)

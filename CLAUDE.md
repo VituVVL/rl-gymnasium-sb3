@@ -9,7 +9,7 @@ Enunciado: `docs/Assignment 2_Description_moodle2627.png`. O HTML do Moodle fica
 
 Tarefa: escolher um ambiente Gymnasium, modificá-lo (recompensas, desafios extra, espaço de estados), treinar 3 algoritmos do SB3, afinar hiperparâmetros, avaliar com várias seeds e comparar ambiente original vs. modificado. Entrega final é uma apresentação.
 
-**Prazo de entrega: 2026-12-14.** Em 2026-12-04 o trabalho ainda estava no início (só setup).
+**Prazo de entrega: 2026-12-15 (terça-feira; adiado de 14 para 15).** Em 2026-12-04 o trabalho ainda estava no início (só setup).
 
 ## Como trabalhar com o grupo
 

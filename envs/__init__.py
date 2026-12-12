@@ -1,4 +1,4 @@
-from envs.factory import ENV_VARIANTS, MODIFICATIONS, env_label, make_taxi_env, resolve_mods
+from envs.factory import ENV_VARIANTS, MODIFICATIONS, env_label, make_modified_env, make_taxi_env, resolve_mods
 from envs.wrappers import (
     TaxiEpisodeStats,
     TaxiFeatureObservation,
@@ -16,6 +16,7 @@ __all__ = [
     "TaxiOneHotObservation",
     "TaxiRewardShaping",
     "env_label",
+    "make_modified_env",
     "make_taxi_env",
     "resolve_mods",
 ]
