@@ -97,7 +97,7 @@ Extra só se sobrar tempo: paredes aleatórias (exige subclasse, a tabela `P` é
 - Etapas: `smoke` → `pilot` (1M passos, seed 42, 29 configurações: DQN 3, PPO 13, A2C 13; validação nas seeds 20000–20999) → `select` (escolhe 1 configuração por algoritmo **no original**, escreve `experiment_selection.json`) → `final` (default + escolhida, seeds 43–45, teste nas seeds 30000–30999).
 - Alterações nossas (branch `shared-pipeline`): `--env modified` (`envs.factory.make_modified_env`); recompensa original na avaliação (`mean_original_reward`, é esta que se compara); gamma do agente passado ao shaping (`env_gamma`); `--jobs N`, `--shard i/n`, `--move-incomplete`, `--summarise-only`.
 - Cuidado: o nome da factory identifica os runs já feitos, por isso **não mudar os valores por defeito de `make_modified_env` a meio de uma etapa** (os runs antigos seriam reaproveitados sem aviso).
-- Velocidade medida em 2026-12-12 (portátil, 6 em paralelo, com avaliações): DQN ~860 passos/s, PPO ~620, A2C ~580 → 20–30 min por treino de 1M passos; `pilot` de um ambiente (29 runs) ≈ 2,5 h com `--jobs 6`.
+- Velocidade medida em 2026-12-12 (PC de casa i5-12400F, 6 em paralelo, com avaliações; o portátil é mais lento): DQN ~860 passos/s, PPO ~620, A2C ~580 → 20–30 min por treino de 1M passos; `pilot` de um ambiente (29 runs) ≈ 2,5 h com `--jobs 6`.
 - Resultados do Joe no original ainda não estão no repositório (`runs/` é gitignored): pedir as pastas `runs/baseline_pipeline/pilot/original_*` e copiá-las antes de correr, para serem saltadas.
 
 ## Plano até à entrega (definido em 2026-12-11, atualizado em 2026-12-12)

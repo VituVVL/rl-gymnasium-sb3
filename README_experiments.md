@@ -106,7 +106,7 @@ python experiments.py --env modified --summarise-only          # refazer os CSV 
 python experiments.py --env modified --jobs 6 --move-incomplete  # retomar depois de uma interrupção
 ```
 
-Com `--jobs` maior que 1, a saída de cada treino vai para `runs/baseline_pipeline/<etapa>/_logs/<run>.log` e a consola mostra uma linha por treino terminado. `--move-incomplete` move as pastas de treinos interrompidos para `<etapa>/_incomplete/` (não apaga nada) e volta a treiná-los. Referência medida num portátil com 8 núcleos lógicos e 6 treinos em paralelo: ~860 passos/s (DQN) e ~600 passos/s (PPO, A2C), ou seja 20–30 min por treino de 1M passos.
+Com `--jobs` maior que 1, a saída de cada treino vai para `runs/baseline_pipeline/<etapa>/_logs/<run>.log` e a consola mostra uma linha por treino terminado. `--move-incomplete` move as pastas de treinos interrompidos para `<etapa>/_incomplete/` (não apaga nada) e volta a treiná-los. Referência medida num i5-12400F (12 threads) com 6 treinos em paralelo: ~860 passos/s (DQN) e ~600 passos/s (PPO, A2C), ou seja 20–30 min por treino de 1M passos.
 
 ## 3. Seleção comum e experiências finais
 
