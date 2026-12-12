@@ -1,0 +1,32 @@
+{
+  "run": "dqn_modified_penstr-shp_diag9_s0",
+  "algo": "dqn",
+  "seed": 0,
+  "timesteps": 500000,
+  "n_envs": 1,
+  "hyperparameters": {
+    "learning_rate": 0.001,
+    "buffer_size": 50000,
+    "learning_starts": 1000,
+    "batch_size": 64,
+    "target_update_interval": 1000,
+    "exploration_fraction": 0.3,
+    "exploration_final_eps": 0.02
+  },
+  "env": {
+    "mods": [
+      "fuel",
+      "reward"
+    ],
+    "capacity": 8,
+    "station": [
+      2,
+      2
+    ],
+    "out_of_fuel_penalty": "stranded",
+    "shaping": true,
+    "gamma": 0.99,
+    "illegal_action_penalty": null
+  },
+  "train_seconds": 879.9
+}

@@ -1,0 +1,16 @@
+{
+  "run": "a2c_original_diag5-ent03_s0",
+  "algo": "a2c",
+  "seed": 0,
+  "timesteps": 2000000,
+  "n_envs": 8,
+  "hyperparameters": {
+    "n_steps": 8,
+    "learning_rate": 0.0007,
+    "ent_coef": 0.3
+  },
+  "env": {
+    "mods": []
+  },
+  "train_seconds": 565.5
+}

@@ -1,0 +1,12 @@
+{
+  "run": "dqn_original_diag2_s0",
+  "algo": "dqn",
+  "seed": 0,
+  "timesteps": 300000,
+  "n_envs": 1,
+  "hyperparameters": {},
+  "env": {
+    "mods": []
+  },
+  "train_seconds": 414.3
+}

@@ -1,0 +1,26 @@
+{
+  "run": "ppo_modified_pen200-shp_diag-ent005_s1",
+  "algo": "ppo",
+  "seed": 1,
+  "timesteps": 300000,
+  "n_envs": 1,
+  "hyperparameters": {
+    "ent_coef": 0.05
+  },
+  "env": {
+    "mods": [
+      "features",
+      "fuel",
+      "reward"
+    ],
+    "capacity": 8,
+    "station": [
+      2,
+      2
+    ],
+    "out_of_fuel_penalty": -200.0,
+    "shaping": true,
+    "gamma": 0.99
+  },
+  "train_seconds": 546.3
+}
