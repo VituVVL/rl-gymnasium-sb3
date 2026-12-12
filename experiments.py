@@ -114,6 +114,27 @@ CONFIGURATIONS = {
     },
 }
 
+# Final targeted A2C experiments
+CONFIGURATIONS["A2C"].update({
+
+    "entropy_030_rollout100": {
+        "ent_coef": 0.30,
+        "n_steps": 100
+    },
+
+    "entropy_030_rollout100_norm": {
+        "ent_coef": 0.30,
+        "n_steps": 100,
+        "normalize_advantage": True
+    },
+
+    "entropy_050_rollout100_norm": {
+        "ent_coef": 0.50,
+        "n_steps": 100,
+        "normalize_advantage": True
+    },
+})
+
 # The pilot seed is deliberately excluded from the final training seeds.
 PROTOCOL = {
     "smoke": {

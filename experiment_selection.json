@@ -1,0 +1,211 @@
+{
+  "selection_environment": "original",
+  "selection_stage": "pilot",
+  "selection_seed": 42,
+  "criterion": "highest success rate, then highest reward, then lowest mean steps; default on exact tie",
+  "selected": {
+    "DQN": "exploration_05",
+    "PPO": "entropy_030",
+    "A2C": "default"
+  },
+  "pilot_scores": {
+    "DQN": [
+      {
+        "config": "default",
+        "success_rate": 8.3,
+        "mean_reward": -182.503,
+        "mean_steps": 184.246
+      },
+      {
+        "config": "exploration_03",
+        "success_rate": 43.5,
+        "mean_reward": -109.336,
+        "mean_steps": 118.471
+      },
+      {
+        "config": "exploration_05",
+        "success_rate": 98.3,
+        "mean_reward": 4.172,
+        "mean_steps": 16.471
+      }
+    ],
+    "PPO": [
+      {
+        "config": "default",
+        "success_rate": 0.0,
+        "mean_reward": -200.0,
+        "mean_steps": 200.0
+      },
+      {
+        "config": "lr_0001",
+        "success_rate": 0.0,
+        "mean_reward": -200.0,
+        "mean_steps": 200.0
+      },
+      {
+        "config": "lr_001",
+        "success_rate": 0.0,
+        "mean_reward": -200.0,
+        "mean_steps": 200.0
+      },
+      {
+        "config": "entropy_001",
+        "success_rate": 0.0,
+        "mean_reward": -200.0,
+        "mean_steps": 200.0
+      },
+      {
+        "config": "entropy_005",
+        "success_rate": 0.0,
+        "mean_reward": -200.0,
+        "mean_steps": 200.0
+      },
+      {
+        "config": "entropy_010",
+        "success_rate": 0.0,
+        "mean_reward": -200.0,
+        "mean_steps": 200.0
+      },
+      {
+        "config": "entropy_030",
+        "success_rate": 76.2,
+        "mean_reward": -41.457,
+        "mean_steps": 57.459
+      },
+      {
+        "config": "gamma_095",
+        "success_rate": 0.0,
+        "mean_reward": -200.0,
+        "mean_steps": 200.0
+      },
+      {
+        "config": "gamma_0999",
+        "success_rate": 0.0,
+        "mean_reward": -200.0,
+        "mean_steps": 200.0
+      },
+      {
+        "config": "rollout_256",
+        "success_rate": 0.0,
+        "mean_reward": -200.0,
+        "mean_steps": 200.0
+      },
+      {
+        "config": "rollout_512",
+        "success_rate": 0.0,
+        "mean_reward": -200.0,
+        "mean_steps": 200.0
+      },
+      {
+        "config": "entropy_gamma",
+        "success_rate": 0.0,
+        "mean_reward": -200.0,
+        "mean_steps": 200.0
+      },
+      {
+        "config": "entropy_rollout",
+        "success_rate": 0.0,
+        "mean_reward": -200.0,
+        "mean_steps": 200.0
+      }
+    ],
+    "A2C": [
+      {
+        "config": "default",
+        "success_rate": 0.0,
+        "mean_reward": -200.0,
+        "mean_steps": 200.0
+      },
+      {
+        "config": "lr_0003",
+        "success_rate": 0.0,
+        "mean_reward": -200.0,
+        "mean_steps": 200.0
+      },
+      {
+        "config": "lr_001",
+        "success_rate": 0.0,
+        "mean_reward": -200.0,
+        "mean_steps": 200.0
+      },
+      {
+        "config": "entropy_001",
+        "success_rate": 0.0,
+        "mean_reward": -200.0,
+        "mean_steps": 200.0
+      },
+      {
+        "config": "entropy_005",
+        "success_rate": 0.0,
+        "mean_reward": -200.0,
+        "mean_steps": 200.0
+      },
+      {
+        "config": "entropy_010",
+        "success_rate": 0.0,
+        "mean_reward": -200.0,
+        "mean_steps": 200.0
+      },
+      {
+        "config": "entropy_030",
+        "success_rate": 0.0,
+        "mean_reward": -200.0,
+        "mean_steps": 200.0
+      },
+      {
+        "config": "gamma_095",
+        "success_rate": 0.0,
+        "mean_reward": -200.0,
+        "mean_steps": 200.0
+      },
+      {
+        "config": "gamma_0999",
+        "success_rate": 0.0,
+        "mean_reward": -200.0,
+        "mean_steps": 200.0
+      },
+      {
+        "config": "rollout_20",
+        "success_rate": 0.0,
+        "mean_reward": -200.0,
+        "mean_steps": 200.0
+      },
+      {
+        "config": "rollout_100",
+        "success_rate": 0.0,
+        "mean_reward": -200.0,
+        "mean_steps": 200.0
+      },
+      {
+        "config": "entropy_gamma",
+        "success_rate": 0.0,
+        "mean_reward": -200.0,
+        "mean_steps": 200.0
+      },
+      {
+        "config": "entropy_rollout",
+        "success_rate": 0.0,
+        "mean_reward": -200.0,
+        "mean_steps": 200.0
+      },
+      {
+        "config": "entropy_030_rollout100",
+        "success_rate": 0.0,
+        "mean_reward": -200.0,
+        "mean_steps": 200.0
+      },
+      {
+        "config": "entropy_030_rollout100_norm",
+        "success_rate": 0.0,
+        "mean_reward": -200.0,
+        "mean_steps": 200.0
+      },
+      {
+        "config": "entropy_050_rollout100_norm",
+        "success_rate": 0.0,
+        "mean_reward": -200.0,
+        "mean_steps": 200.0
+      }
+    ]
+  }
+}
