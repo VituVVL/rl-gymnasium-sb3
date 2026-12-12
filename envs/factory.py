@@ -6,7 +6,9 @@ The three modifications can be switched on and off independently:
     fuel      limited fuel with a refuelling station (fuel level in the observation)
     reward    out-of-fuel penalty and/or potential-based shaping
 
-Presets: "original" = no modifications, "modified" = all three.
+Presets: "original" = no modifications, "modified" = fuel + reward. The
+feature observation is left out of "modified": in our tests (2026-12-12) it made
+learning much harder than the one-hot encoding that SB3 uses for the original.
 """
 
 from collections.abc import Iterable
@@ -23,7 +25,7 @@ from envs.wrappers import (
 
 ENV_ID = "Taxi-v4"
 MODIFICATIONS = ("features", "fuel", "reward")  # also the order in which they are applied
-PRESETS = {"original": (), "modified": MODIFICATIONS}
+PRESETS = {"original": (), "modified": ("fuel", "reward")}
 ENV_VARIANTS = tuple(PRESETS)
 
 
@@ -62,12 +64,14 @@ def make_taxi_env(
     out_of_fuel_penalty: float = -20.0,
     shaping: bool = True,
     gamma: float = 0.99,
+    illegal_action_penalty: float | None = None,
+    keep_potential_on_failure: bool = False,
     render_mode: str | None = None,
 ) -> gym.Env:
     """Build a Taxi environment with the chosen modifications, plus episode stats.
 
     Either ``mods`` (e.g. ``["features", "fuel"]``) or ``variant``
-    ("original" / "modified") can be given; with neither, all modifications are used.
+    ("original" / "modified") can be given; with neither, the "modified" preset is used.
     ``gamma`` must be the same as the agent's discount factor (used by shaping).
     """
     mods = resolve_mods(mods, variant)
@@ -80,13 +84,15 @@ def make_taxi_env(
             env = TaxiOneHotObservation(env)  # fuel needs a vector to append to
         env = TaxiFuel(env, capacity=capacity, station=station)
     if "reward" in mods:
-        env = TaxiRewardShaping(env, out_of_fuel_penalty=out_of_fuel_penalty, shaping=shaping, gamma=gamma)
+        env = TaxiRewardShaping(env, out_of_fuel_penalty=out_of_fuel_penalty, shaping=shaping, gamma=gamma,
+                                illegal_action_penalty=illegal_action_penalty,
+                                keep_potential_on_failure=keep_potential_on_failure)
 
     return TaxiEpisodeStats(env)
 
 
 def make_modified_env(gamma: float = 0.99) -> gym.Env:
-    """Fully modified Taxi (features + fuel + reward) with the default settings.
+    """Modified Taxi (one-hot + fuel + reward) with the default settings.
 
     Zero-argument factory with a stable name, used by the shared experiment
     pipeline (experiments.py --env modified). The pipeline passes the agent's

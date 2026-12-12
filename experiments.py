@@ -151,7 +151,7 @@ PROTOCOL = {
 
 # Same names as baseline_pipeline.ENV_FACTORIES (kept here so that --dry-run
 # and --stage select work without importing the RL libraries).
-# modified = features + fuel + reward shaping (envs.factory.make_modified_env).
+# modified = one-hot + fuel + reward (envs.factory.make_modified_env).
 ENVIRONMENTS = ["original", "features", "fuel", "modified"]
 
 

@@ -48,7 +48,7 @@ def make_fuel_env():
 
 
 def make_modified_env(gamma=0.99):
-    """Features + fuel + reward shaping, built by envs.factory (shared with train.py)."""
+    """One-hot + fuel + reward, built by envs.factory (shared with train.py)."""
     from envs.factory import make_modified_env as factory
     return factory(gamma=gamma)
 

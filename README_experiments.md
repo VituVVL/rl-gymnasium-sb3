@@ -96,7 +96,7 @@ Pode também selecionar vários algoritmos, por exemplo `--algorithms PPO A2C`. 
 
 ### Ambiente modificado completo, treinos em paralelo e várias máquinas
 
-`--env modified` usa `envs.factory.make_modified_env`: características + combustível + recompensa (penalização por ficar sem combustível e shaping baseado em potencial), o mesmo ambiente do `train.py --env modified`. A pipeline passa o `gamma` de cada configuração ao ambiente, para o shaping usar o mesmo gamma do agente (`env_gamma` no `config.json`). A avaliação guarda também a recompensa do Taxi original (`original_reward` em `evaluation.csv`, `mean_original_reward` nos resumos), que é a que se compara entre ambientes.
+`--env modified` usa `envs.factory.make_modified_env`: observação one-hot (como no original) + combustível + recompensa (penalização por ficar sem combustível e shaping baseado em potencial), o mesmo ambiente do `train.py --env modified`. A observação por características (`--env features`) ficou de fora do modificado porque piorou muito a aprendizagem nos testes de 2026-12-12; a configuração final da recompensa ainda está a ser decidida (ver `CLAUDE.md`). A pipeline passa o `gamma` de cada configuração ao ambiente, para o shaping usar o mesmo gamma do agente (`env_gamma` no `config.json`). A avaliação guarda também a recompensa do Taxi original (`original_reward` em `evaluation.csv`, `mean_original_reward` nos resumos), que é a que se compara entre ambientes.
 
 ```bash
 python experiments.py --env modified --jobs 6                  # 6 treinos ao mesmo tempo, 1 núcleo cada

@@ -53,12 +53,12 @@ Divisão sugerida: 1 pessoa nas modificações do ambiente, 2 nos treinos e na a
 ## Modificações decididas (2026-12-06)
 
 Código em `envs/wrappers.py`.
-1. **Estado** — `TaxiFeatureObservation` (feito): inteiro 0–499 → vetor de 11 floats (linha/4, coluna/4, one-hot passageiro (5), one-hot destino (4)). Ordinais normalizados, categóricos em one-hot.
+1. **Estado** — `TaxiFeatureObservation` (feito): inteiro 0–499 → vetor de 11 floats (linha/4, coluna/4, one-hot passageiro (5), one-hot destino (4)). Ordinais normalizados, categóricos em one-hot. **Retirada do modificado em 2026-12-12** (piora a aprendizagem; ver testes abaixo); a modificação do estado passa a ser o combustível acrescentado à one-hot.
 2. **Desafio + Estado** — `TaxiFuel(env, capacity, station)` (feito, aplicar por cima de `TaxiFeatureObservation`): cada movimento gasta 1 (mesmo contra parede); apanhar/largar não gastam; entrar no posto enche o depósito (automático); tentar mover com depósito vazio termina o episódio (`info["out_of_fuel"]`). Combustível/capacidade vai como 12.º valor da observação. Não altera a recompensa.
    - Regra para justificar a capacidade: **a menor capacidade em que todas as 300 tarefas iniciais continuam resolúveis** (BFS sobre (estado, combustível)). Posto (2,2) → 8 (83% das tarefas obrigam a abastecer, +0.21 passos em média vs. ótimo sem limite). Posto (0,2) → 12 (31% obrigam a abastecer, +0.64 passos). Com o posto no centro e capacidade ≥10 o limite quase não muda nada (o centro está nos caminhos mais curtos).
    - Default atual: posto (2,2), capacidade 8. Testar também (0,2)/12. Ação "abastecer" (7.ª ação) fica para testar depois.
    - Agente aleatório com capacidade 8: fica sem combustível em 100% dos episódios, 0% de entregas.
-3. **Recompensa** — `TaxiRewardShaping(env, out_of_fuel_penalty=-20, shaping=True, gamma=0.99)` (feito, aplicar por cima de `TaxiFuel`). Duas partes independentes para ablação:
+3. **Recompensa** — `TaxiRewardShaping(env, out_of_fuel_penalty=-20, shaping=True, gamma=0.99, illegal_action_penalty=None, keep_potential_on_failure=False)` (feito, aplicar por cima de `TaxiFuel`). Partes independentes para ablação (as duas últimas e `out_of_fuel_penalty="stranded"` acrescentadas em 2026-12-12, ver testes abaixo):
    - Penalização ao ficar sem combustível (`0` desliga).
    - Shaping baseado em potencial (Ng, Harada & Russell 1999): `F = γ·Φ(s') − Φ(s)`, `Φ = −distância que falta ao serviço` (táxi→passageiro→destino, ou táxi→destino com passageiro a bordo; distâncias reais com paredes). Usar a distância *total* evita castigar o "apanhar". Φ = 0 em estados terminais; truncagem por tempo não é terminal. `gamma` tem de ser igual ao do algoritmo.
    - `info["original_reward"]` guarda a recompensa original (para comparar ambientes na mesma escala).
@@ -71,17 +71,37 @@ Código em `envs/wrappers.py`.
      - Distâncias: reutilizar `grid_distances` (respeita paredes).
 Extra só se sobrar tempo: paredes aleatórias (exige subclasse, a tabela `P` é pré-calculada).
 
+## Testes de 2026-12-12: o que falhou, o que funcionou e porquê
+
+Tabela com todos os treinos exploratórios (122 runs, configuração e métricas finais de treino): `results/diagnostics_2026-12-12.csv`. Métricas = média dos últimos 100 episódios de treino (não é a avaliação determinística). Mudanças ao desenho de 2026-12-06:
+
+1. **Hiperparâmetros por defeito do SB3 não aprendem o Taxi** (nem o original): DQN, PPO e A2C a 0% de entregas com 300k passos; PPO/A2C a 0% mesmo com 2M passos e entropia 0.1/0.3. O ambiente está correto (determinístico; Q-learning tabular chega a 100%).
+   - **DQN ajustado** resolve o original (100%, 3 seeds, ~100–250k passos): `{"learning_rate":0.001,"buffer_size":50000,"learning_starts":1000,"batch_size":64,"target_update_interval":1000,"exploration_fraction":0.3,"exploration_final_eps":0.02}`.
+   - **PPO** que funcionou (com `--n-envs 8`): `{"n_steps":128,"batch_size":256,"n_epochs":4,"learning_rate":0.001,"ent_coef":0.01}`. **A2C** (com `--n-envs 8`): `{"n_steps":8,"learning_rate":0.001,"ent_coef":0.01}`. Com 8 envs são muito rápidos (2M passos em ~10 min).
+2. **Armadilha do −10 (apanhar/largar ilegais)**: PPO/A2C aprendem cedo a nunca usar apanhar/largar (ilegais em quase todos os estados) e nunca descobrem uma entrega; o DQN escapa graças ao ε-greedy. Com `illegal_action_penalty=-1`, PPO e A2C passam a 100% no Taxi sem combustível (PPO com shaping chega aos 90% 2,4× mais depressa: 78k vs 189k passos). O Taxi dá `info["action_mask"]`, mas o SB3 ignora-o (só o `MaskablePPO` do sb3-contrib o usa).
+3. **Observação por características (`features`) piora muito** a aprendizagem (DQN: 0% sem combustível; one-hot: 100%). Com 500 estados, a one-hot funciona como tabela; com coordenadas a rede tem de aprender paredes/caminhos. **Retirada do ambiente modificado** (fica como resultado da ablação). O modificado passa a ser one-hot + combustível (501 valores) + recompensa.
+4. **Ficar sem combustível de propósito** ("suicídio"): com −1 por passo, quem não sabe entregar prefere acabar o episódio cedo. Penalização −20 não chega (−29 < −200 de andar às voltas); −200 faz o PPO sobreviver mas, com ilegais a −1, ele fica parado a carregar em apanhar/largar (não gasta combustível).
+   - Penalização **`"stranded"`**: custo descontado de ficar parado (−1 por passo) até ao limite de 200 passos (≈ −85 ao 9.º passo); ficar sem combustível deixa de poupar custos.
+   - **Erro de desenho no shaping encontrado**: Φ = 0 nos terminais dava **bónus de até +14 ao ficar sem combustível** longe do objetivo (Φ ≤ 0). `keep_potential_on_failure=True` mantém o potencial do último estado ao falhar (sem bónus; equivale a uma penalização extra proporcional à distância).
+5. **Resultados no modificado (capacidade 8, posto (2,2)), configuração K = `stranded` + shaping + `keep_potential_on_failure` + ilegais −1**: PPO 98% / 86% (2 seeds, 2M), A2C 91% / 87% (2 seeds, 2M), **DQN ~20%** (500k). Ilegais −3/−5 pioram PPO/A2C e não salvam o DQN.
+   - O DQN aprende o modificado (97%/95%, 2 seeds, 1M) com **sem penalização de combustível + shaping (+ keep_potential), ilegais −10**; a penalização −20 atrapalha o DQN (0%/43%/0%). O que estraga o DQN na configuração K é a penalização grande de uma vez (`stranded`), não as ilegais.
+   - **Não há uma recompensa que sirva aos três.** Recomendação (pendente de decisão do grupo): configuração K (2 de 3 algoritmos aprendem de forma consistente; DQN fica como resultado a explicar ou a melhorar na grelha do pilot).
+6. Ladder do notebook (PPO por defeito, 200k): 0% em todos os degraus (mostra o efeito dos valores por defeito, não das modificações).
+
+Ideias para a apresentação: armadilha do −10; features piores que one-hot; suicídio por falta de combustível; bónus do shaping nos terminais de falha; recompensas diferentes favorecem algoritmos diferentes.
+
 ## Velocidade de treino (medido em 2026-12-11, portátil, 8 núcleos lógicos)
 
 - O ambiente modificado faz ~6.700 passos/s; o gargalo é a rede neuronal (PyTorch em CPU), não o ambiente.
-- PPO ~250–320 passos/s, A2C ~230, DQN ~380 (1 processo, `torch.set_num_threads(1)`). Vetorizar (8 envs) quase não ajuda.
+- PPO ~250–320 passos/s, A2C ~230, DQN ~380 (1 processo, `torch.set_num_threads(1)`), com os hiperparâmetros por defeito.
+- Corrigido em 2026-12-12: com `--n-envs 8` e rollouts curtos, PPO/A2C fazem 2M passos em ~10 min (~3.000 passos/s, PC de casa, 8 treinos em paralelo); a medição anterior era com os rollouts por defeito.
 - Estratégia: correr vários treinos em paralelo (1 processo por seed/algoritmo) e usar a máquina mais potente para os treinos pesados.
 
 ## Treino
 
-- `train.py --algo {ppo,a2c,dqn} --env {original,modified} --seed N` (ver docstring para `--timesteps`, `--hp` JSON, `--tag`, `--penalty`, `--no-shaping`, `--capacity`, `--station`).
-- **Modificações independentes** (pedido do Joe, 2026-12-11): `--mods features fuel reward` (qualquer subconjunto) em vez de `--env`; `--env original` = nenhuma, `--env modified` = todas. Em `make_taxi_env(mods=[...])` igual (`make_taxi_env("original")` continua a funcionar). Combustível sem `features` usa `TaxiOneHotObservation` (one-hot de 500, a mesma representação que o SB3 usa no original) e acrescenta o combustível (501 valores).
-- Nomes dos runs: `<algo>_<original|modified|features+fuel|...>[_pen20-shp|_shp]_<tag>_s<seed>`.
+- `train.py --algo {ppo,a2c,dqn} --env {original,modified} --seed N` (ver docstring para `--timesteps`, `--n-envs`, `--hp` JSON, `--tag`, `--penalty` (número ou `stranded`), `--no-shaping`, `--illegal-penalty`, `--keep-potential`, `--capacity`, `--station`).
+- **Modificações independentes** (pedido do Joe, 2026-12-11): `--mods features fuel reward` (qualquer subconjunto) em vez de `--env`; `--env original` = nenhuma, `--env modified` = `fuel reward` (sem `features` desde 2026-12-12). Em `make_taxi_env(mods=[...])` igual (`make_taxi_env("original")` continua a funcionar). Combustível sem `features` usa `TaxiOneHotObservation` (one-hot de 500, a mesma representação que o SB3 usa no original) e acrescenta o combustível (501 valores).
+- Nomes dos runs: `<algo>_<original|modified|features+fuel|...>[_pen20-shp|_penstr-shp|_shp][_ill1][_kp]_<tag>_s<seed>`. Os runs `ppo_modified_*` da 1.ª ablação e da ladder são de antes de 2026-12-12, quando `modified` ainda tinha `features` (o `.json` em `models/` regista as modificações).
 - Lotes extra no `run_batch.py`: `ladder` (original → +features → +fuel → +reward, cumulativo) e `single` (cada modificação sozinha); `--algo` escolhe o algoritmo (PPO por defeito).
 - Divisão de trabalho: o Joe fez a pipeline de treino/avaliação partilhada (ver secção abaixo), que substitui o `evaluate.py` previsto.
 - Ambientes construídos sempre via `envs.make_taxi_env` (treino e avaliação iguais); `TaxiEpisodeStats` é o wrapper mais exterior.
@@ -94,6 +114,7 @@ Extra só se sobrar tempo: paredes aleatórias (exige subclasse, a tabela `P` é
 ## Pipeline partilhada do Joe (`experiments.py` + `baseline_pipeline.py`, decidido em 2026-12-12)
 
 - Protocolo oficial de afinação e avaliação final **nos dois ambientes**; o `train.py`/`run_batch.py` fica para a exploração rápida (ablação da recompensa, ladder). Protocolo completo em `README_experiments.md`.
+- **Proposta pendente (2026-12-12)**: a grelha parte dos valores por defeito do SB3, que não aprendem o Taxi; trocar o `default` pelos hiperparâmetros ajustados (ver testes), grelha de ~5 configurações por algoritmo, e acrescentar `n_envs=8` à pipeline para PPO/A2C (única mudança de código; as factories não mudam). À espera dos resultados do Joe com 1M passos antes de decidir.
 - Etapas: `smoke` → `pilot` (1M passos, seed 42, 29 configurações: DQN 3, PPO 13, A2C 13; validação nas seeds 20000–20999) → `select` (escolhe 1 configuração por algoritmo **no original**, escreve `experiment_selection.json`) → `final` (default + escolhida, seeds 43–45, teste nas seeds 30000–30999).
 - Alterações nossas (branch `shared-pipeline`): `--env modified` (`envs.factory.make_modified_env`); recompensa original na avaliação (`mean_original_reward`, é esta que se compara); gamma do agente passado ao shaping (`env_gamma`); `--jobs N`, `--shard i/n`, `--move-incomplete`, `--summarise-only`.
 - Cuidado: o nome da factory identifica os runs já feitos, por isso **não mudar os valores por defeito de `make_modified_env` a meio de uma etapa** (os runs antigos seriam reaproveitados sem aviso).
@@ -102,14 +123,14 @@ Extra só se sobrar tempo: paredes aleatórias (exige subclasse, a tabela `P` é
 
 ## Plano até à entrega (definido em 2026-12-11, atualizado em 2026-12-12)
 
-1. Ablação da recompensa (`run_batch.py ablation`, PPO, 4 configs × 3 seeds, 200k passos) → fixar a configuração de `make_modified_env`.
-2. `pilot` nos dois ambientes (`experiments.py`), dividido pelas máquinas.
+1. ~~Ablação da recompensa~~ feita (e muitos testes extra, ver acima). Falta **fixar a configuração de `make_modified_env`** (recomendada: K).
+2. Ajustar a pipeline (hiperparâmetros de partida, grelha, `n_envs`) e correr o `pilot` nos dois ambientes (`experiments.py`), dividido pelas máquinas.
 3. `select` (no original) → `final` nos dois ambientes.
 4. Gráficos (curvas a partir de `learning_curve.csv`, barras a partir de `aggregate_*.csv`) e GIFs de episódios.
 5. Opcional: baseline Q-learning tabular (argumento "redes neuronais justificáveis").
 6. Apresentação.
 
-**Próximo passo:** ablação da recompensa no PC de casa; `pilot` do original no portátil.
+**Próximo passo (2026-12-12):** esperar pelos resultados do Joe no original (pedidos por mensagem: taxa de sucesso e push das pastas pela branch `shared-pipeline`); depois decidir a configuração do modificado e as mudanças à pipeline.
 
 ## Setup numa máquina nova
 
@@ -136,6 +157,8 @@ Ignorados (ver `.gitignore`): `.idea/`, HTML/`_files` do Moodle, `logs/`, `video
 - [x] Escolher ambiente base: Taxi-v4
 - [x] Definir modificações
 - [x] Implementar modificações (observação, combustível, recompensa)
+- [x] Testes exploratórios do treino (2026-12-12)
+- [ ] Fixar a configuração final do modificado
 - [ ] Escolher os 3 algoritmos e treinar
 - [ ] Afinação de hiperparâmetros
 - [ ] Avaliação com várias seeds e comparação
