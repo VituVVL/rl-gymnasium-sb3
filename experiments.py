@@ -23,21 +23,82 @@ RUNS = ROOT / "runs" / "baseline_pipeline"
 DEFAULT_SELECTION = ROOT / "experiment_selection.json"
 
 # Single source of truth for both original and modified environments.
+# Shared hyperparameter configurations
 CONFIGURATIONS = {
+
     "DQN": {
+        # Default configuration
         "default": {},
+
+        # Exploration fraction
         "exploration_03": {"exploration_fraction": 0.3},
         "exploration_05": {"exploration_fraction": 0.5},
     },
+
     "PPO": {
+        # Default configuration
         "default": {},
+
+        # Learning rate
         "lr_0001": {"learning_rate": 0.0001},
         "lr_001": {"learning_rate": 0.001},
+
+        # Entropy coefficient
+        "entropy_001": {"ent_coef": 0.01},
+        "entropy_005": {"ent_coef": 0.05},
+        "entropy_010": {"ent_coef": 0.10},
+        "entropy_030": {"ent_coef": 0.30},
+
+        # Discount factor
+        "gamma_095": {"gamma": 0.95},
+        "gamma_0999": {"gamma": 0.999},
+
+        # Rollout length
+        "rollout_256": {"n_steps": 256},
+        "rollout_512": {"n_steps": 512},
+
+        # Combined hyperparameters
+        "entropy_gamma": {
+            "ent_coef": 0.10,
+            "gamma": 0.999
+        },
+        "entropy_rollout": {
+            "ent_coef": 0.10,
+            "n_steps": 512
+        },
     },
+
     "A2C": {
+        # Default configuration
         "default": {},
+
+        # Learning rate
         "lr_0003": {"learning_rate": 0.0003},
         "lr_001": {"learning_rate": 0.001},
+
+        # Entropy coefficient
+        "entropy_001": {"ent_coef": 0.01},
+        "entropy_005": {"ent_coef": 0.05},
+        "entropy_010": {"ent_coef": 0.10},
+        "entropy_030": {"ent_coef": 0.30},
+
+        # Discount factor
+        "gamma_095": {"gamma": 0.95},
+        "gamma_0999": {"gamma": 0.999},
+
+        # Rollout length
+        "rollout_20": {"n_steps": 20},
+        "rollout_100": {"n_steps": 100},
+
+        # Combined hyperparameters
+        "entropy_gamma": {
+            "ent_coef": 0.10,
+            "gamma": 0.999
+        },
+        "entropy_rollout": {
+            "ent_coef": 0.10,
+            "n_steps": 100
+        },
     },
 }
 
