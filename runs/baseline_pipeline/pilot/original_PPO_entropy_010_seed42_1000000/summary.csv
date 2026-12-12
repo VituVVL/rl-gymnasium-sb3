@@ -1,0 +1,2 @@
+algorithm,environment,config,seed,timesteps,training_time,periodic_evaluation_time,mean_reward,success_rate,mean_steps,fuel_exhaustion_rate
+PPO,original,entropy_010,42,1001472,443.6389893070009,58.23236600499513,-200.0,0.0,200.0,0.0
