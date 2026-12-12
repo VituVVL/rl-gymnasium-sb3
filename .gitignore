@@ -236,9 +236,26 @@ docs/*.html
 docs/*_files/
 
 # Training outputs (regenerable; can be large)
-models/
 logs/
-runs/
 tensorboard/
 *.zip
 videos/
+models/*
+runs/**
+!runs/**/
+
+# Small results are kept in git so that machines can share them:
+# train.py runs (ablation, ladder): configuration and progress.csv
+!models/*.json
+!runs/*/progress.csv
+# experiments.py runs: configuration, CSVs and the final model (no checkpoints)
+!runs/baseline_pipeline/**/config.json
+!runs/baseline_pipeline/**/*.csv
+!runs/baseline_pipeline/**/final_model.zip
+# ...except test runs, logs, interrupted runs and the stage-level CSVs
+# (each machine writes its own; rebuild them with --summarise-only)
+runs/baseline_pipeline/smoke/
+runs/baseline_pipeline/*/_logs/
+runs/baseline_pipeline/*/_incomplete/
+runs/baseline_pipeline/*/summary_*.csv
+runs/baseline_pipeline/*/aggregate_*.csv

@@ -122,7 +122,13 @@ No PyCharm, apontar o interpretador para `.venv\Scripts\python.exe`.
 
 ## Git
 
-Ignorados (ver `.gitignore`): `.idea/`, HTML/`_files` do Moodle, saídas de treino (`models/`, `logs/`, `runs/`, `*.zip`, `videos/`). Resultados finais pequenos (CSV, figuras) podem ir para o repositório.
+Ignorados (ver `.gitignore`): `.idea/`, HTML/`_files` do Moodle, `logs/`, `videos/`, modelos do `train.py`, checkpoints e TensorBoard.
+
+**Resultados partilhados pelo git (decidido em 2026-12-12)**, em vez de copiar pastas entre máquinas:
+- `runs/*/progress.csv` e `models/*.json` (runs do `train.py`: ablação, ladder).
+- Em `runs/baseline_pipeline/`: `config.json`, os CSV e `final_model.zip` de cada run (o `train.monitor.csv` e o `final_model.zip` são precisos para o `--stage select` reconhecer runs completas).
+- Ficam fora: `smoke/`, `_logs/`, `_incomplete/` e os `summary_*.csv`/`aggregate_*.csv` de cada etapa (cada máquina escreve os seus, dariam conflitos); refazê-los com `--summarise-only` depois do `git pull`.
+- Cada máquina só faz commit das suas pastas; `git pull --rebase` antes do `git push`.
 
 ## Estado atual
 
