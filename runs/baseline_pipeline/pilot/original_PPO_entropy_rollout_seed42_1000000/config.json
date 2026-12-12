@@ -1,0 +1,23 @@
+{
+    "algorithm": "PPO",
+    "environment": "original",
+    "env_factory": "make_original_env",
+    "seed": 42,
+    "total_timesteps": 1000000,
+    "hyperparameters": {
+        "ent_coef": 0.1,
+        "n_steps": 512
+    },
+    "config_name": "entropy_rollout",
+    "policy": "MlpPolicy",
+    "device": "cpu",
+    "eval_freq": 50000,
+    "n_periodic_episodes": 100,
+    "periodic_first_seed": 12000,
+    "save_freq": 250000,
+    "n_final_episodes": 1000,
+    "final_first_seed": 20000,
+    "gymnasium_version": "1.4.0",
+    "sb3_version": "2.9.2",
+    "torch_version": "2.15.0+cpu"
+}

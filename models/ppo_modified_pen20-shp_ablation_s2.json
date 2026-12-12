@@ -1,0 +1,24 @@
+{
+  "run": "ppo_modified_pen20-shp_ablation_s2",
+  "algo": "ppo",
+  "seed": 2,
+  "timesteps": 200000,
+  "n_envs": 1,
+  "hyperparameters": {},
+  "env": {
+    "mods": [
+      "features",
+      "fuel",
+      "reward"
+    ],
+    "capacity": 8,
+    "station": [
+      2,
+      2
+    ],
+    "out_of_fuel_penalty": -20.0,
+    "shaping": true,
+    "gamma": 0.99
+  },
+  "train_seconds": 249.8
+}

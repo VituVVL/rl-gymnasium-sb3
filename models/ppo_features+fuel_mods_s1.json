@@ -1,0 +1,20 @@
+{
+  "run": "ppo_features+fuel_mods_s1",
+  "algo": "ppo",
+  "seed": 1,
+  "timesteps": 200000,
+  "n_envs": 1,
+  "hyperparameters": {},
+  "env": {
+    "mods": [
+      "features",
+      "fuel"
+    ],
+    "capacity": 8,
+    "station": [
+      2,
+      2
+    ]
+  },
+  "train_seconds": 953.7
+}

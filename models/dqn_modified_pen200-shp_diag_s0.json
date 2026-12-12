@@ -1,0 +1,24 @@
+{
+  "run": "dqn_modified_pen200-shp_diag_s0",
+  "algo": "dqn",
+  "seed": 0,
+  "timesteps": 300000,
+  "n_envs": 1,
+  "hyperparameters": {},
+  "env": {
+    "mods": [
+      "features",
+      "fuel",
+      "reward"
+    ],
+    "capacity": 8,
+    "station": [
+      2,
+      2
+    ],
+    "out_of_fuel_penalty": -200.0,
+    "shaping": true,
+    "gamma": 0.99
+  },
+  "train_seconds": 414.7
+}

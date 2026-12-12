@@ -1,0 +1,2 @@
+algorithm,environment,config,seed,timesteps,training_time,periodic_evaluation_time,mean_reward,success_rate,mean_steps,fuel_exhaustion_rate
+A2C,original,entropy_rollout,42,1000000,286.3897574250004,57.949313222001365,-200.0,0.0,200.0,0.0

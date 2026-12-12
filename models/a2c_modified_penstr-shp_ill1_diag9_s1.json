@@ -1,0 +1,28 @@
+{
+  "run": "a2c_modified_penstr-shp_ill1_diag9_s1",
+  "algo": "a2c",
+  "seed": 1,
+  "timesteps": 2000000,
+  "n_envs": 8,
+  "hyperparameters": {
+    "n_steps": 8,
+    "learning_rate": 0.001,
+    "ent_coef": 0.01
+  },
+  "env": {
+    "mods": [
+      "fuel",
+      "reward"
+    ],
+    "capacity": 8,
+    "station": [
+      2,
+      2
+    ],
+    "out_of_fuel_penalty": "stranded",
+    "shaping": true,
+    "gamma": 0.99,
+    "illegal_action_penalty": -1.0
+  },
+  "train_seconds": 778.0
+}

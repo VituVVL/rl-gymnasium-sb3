@@ -36,6 +36,7 @@ from stable_baselines3.common.env_util import make_vec_env
 from stable_baselines3.common.logger import configure
 
 from envs import ENV_VARIANTS, MODIFICATIONS, env_label, make_taxi_env, resolve_mods
+from envs.wrappers import STRANDED
 
 ALGORITHMS = {"ppo": PPO, "a2c": A2C, "dqn": DQN}
 DEFAULT_GAMMA = 0.99
@@ -64,6 +65,10 @@ class TaxiMetricsCallback(BaseCallback):
         return True
 
 
+def parse_penalty(text: str) -> float | str:
+    return STRANDED if text == STRANDED else float(text)
+
+
 def parse_args(argv: list[str] | None = None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--algo", choices=ALGORITHMS, required=True)
@@ -78,8 +83,13 @@ def parse_args(argv: list[str] | None = None):
     # Modified environment options
     parser.add_argument("--capacity", type=int, default=8)
     parser.add_argument("--station", type=int, nargs=2, default=[2, 2], metavar=("ROW", "COL"))
-    parser.add_argument("--penalty", type=float, default=-20.0, help="out-of-fuel penalty (0 disables)")
+    parser.add_argument("--penalty", type=parse_penalty, default=-20.0,
+                        help="out-of-fuel penalty (0 disables; 'stranded' = cost of being stuck until the time limit)")
     parser.add_argument("--no-shaping", action="store_true", help="disable potential-based shaping")
+    parser.add_argument("--illegal-penalty", type=float, default=None,
+                        help="reward of an illegal pickup/dropoff instead of the original -10")
+    parser.add_argument("--keep-potential", action="store_true",
+                        help="no shaping bonus when running out of fuel (keep the last potential)")
     args = parser.parse_args(argv)
     args.mods = resolve_mods(args.mods, args.env)
     return args
@@ -89,9 +99,14 @@ def run_name(args) -> str:
     parts = [args.algo, env_label(args.mods)]
     if "reward" in args.mods:
         if "fuel" in args.mods:  # the out-of-fuel penalty only matters with fuel
-            parts.append(f"pen{abs(args.penalty):g}" + ("" if args.no_shaping else "-shp"))
+            penalty = "str" if args.penalty == STRANDED else f"{abs(args.penalty):g}"
+            parts.append(f"pen{penalty}" + ("" if args.no_shaping else "-shp"))
         else:
             parts.append("noshp" if args.no_shaping else "shp")
+        if args.illegal_penalty is not None:
+            parts.append(f"ill{abs(args.illegal_penalty):g}")
+        if args.keep_potential:
+            parts.append("kp")
     if args.tag:
         parts.append(args.tag)
     parts.append(f"s{args.seed}")
@@ -107,7 +122,8 @@ def main():
     if "fuel" in args.mods:
         env_kwargs.update(capacity=args.capacity, station=tuple(args.station))
     if "reward" in args.mods:
-        env_kwargs.update(out_of_fuel_penalty=args.penalty, shaping=not args.no_shaping, gamma=gamma)
+        env_kwargs.update(out_of_fuel_penalty=args.penalty, shaping=not args.no_shaping, gamma=gamma,
+                          illegal_action_penalty=args.illegal_penalty, keep_potential_on_failure=args.keep_potential)
 
     name = run_name(args)
     log_dir = Path("runs") / name

@@ -1,0 +1,14 @@
+{
+  "run": "ppo_features_diag_s1",
+  "algo": "ppo",
+  "seed": 1,
+  "timesteps": 300000,
+  "n_envs": 1,
+  "hyperparameters": {},
+  "env": {
+    "mods": [
+      "features"
+    ]
+  },
+  "train_seconds": 529.9
+}

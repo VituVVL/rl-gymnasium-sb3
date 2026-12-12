@@ -1,0 +1,22 @@
+{
+  "run": "dqn_features_diag3_s0",
+  "algo": "dqn",
+  "seed": 0,
+  "timesteps": 300000,
+  "n_envs": 1,
+  "hyperparameters": {
+    "learning_rate": 0.001,
+    "buffer_size": 50000,
+    "learning_starts": 1000,
+    "batch_size": 64,
+    "target_update_interval": 1000,
+    "exploration_fraction": 0.3,
+    "exploration_final_eps": 0.02
+  },
+  "env": {
+    "mods": [
+      "features"
+    ]
+  },
+  "train_seconds": 314.2
+}

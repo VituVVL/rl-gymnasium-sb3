@@ -158,18 +158,32 @@ def grid_distances(taxi_env) -> np.ndarray:
     return dist
 
 
+ILLEGAL_ACTION_REWARD = -10
+STRANDED = "stranded"  # out-of-fuel penalty = cost of being stuck until the time limit
+
+
 class TaxiRewardShaping(gym.Wrapper):
     """Reward modifications for the fuel-limited Taxi.
 
-    Two independent parts, so they can be compared in an ablation:
+    Independent parts, so they can be compared in an ablation:
 
     - ``out_of_fuel_penalty``: added when ``info["out_of_fuel"]`` is True
-      (set by ``TaxiFuel``). Use 0 to disable.
+      (set by ``TaxiFuel``). Use 0 to disable. ``"stranded"`` charges what
+      the rest of the episode would cost if the taxi stayed stuck until the
+      time limit (-1 per remaining step, discounted with ``gamma``), so that
+      running out of fuel never ends the per-step costs early.
+    - ``illegal_action_penalty``: replaces the original -10 of a pickup or
+      dropoff where it is not allowed (the taxi does nothing). ``None`` keeps
+      the -10; e.g. -1 makes it cost the same as any other wasted step, so
+      on-policy agents do not learn to avoid pickup/dropoff everywhere.
     - ``shaping``: potential-based reward shaping (Ng, Harada & Russell, 1999),
       ``F = gamma * phi(s') - phi(s)``, with ``phi(s) = -remaining distance``
       of the job (taxi -> passenger -> destination, or taxi -> destination once
       the passenger is on board). phi is 0 in terminal states, so the shaping
       does not change the optimal policy. ``gamma`` must match the agent's.
+      Since phi <= 0, a terminal phi of 0 is a bonus for running out of fuel
+      far from the goal; ``keep_potential_on_failure`` removes that bonus
+      (it then acts as an extra out-of-fuel penalty proportional to distance).
 
     The unmodified reward is kept in ``info["original_reward"]`` so that the
     original and modified environments can be compared on the same scale.
@@ -178,12 +192,21 @@ class TaxiRewardShaping(gym.Wrapper):
     def __init__(
         self,
         env: gym.Env,
-        out_of_fuel_penalty: float = -20.0,
+        out_of_fuel_penalty: float | str = -20.0,
         shaping: bool = True,
         gamma: float = 0.99,
+        illegal_action_penalty: float | None = None,
+        keep_potential_on_failure: bool = False,
     ):
         super().__init__(env)
+        self.keep_potential_on_failure = keep_potential_on_failure
+        if isinstance(out_of_fuel_penalty, str) and out_of_fuel_penalty != STRANDED:
+            raise ValueError(f"out_of_fuel_penalty must be a number or {STRANDED!r}")
         self.out_of_fuel_penalty = out_of_fuel_penalty
+        spec = env.spec
+        self.max_steps = spec.max_episode_steps if spec and spec.max_episode_steps else 200
+        self._steps = 0
+        self.illegal_action_penalty = illegal_action_penalty
         self.shaping = shaping
         self.gamma = gamma
         self._dist = grid_distances(env.unwrapped)
@@ -200,17 +223,40 @@ class TaxiRewardShaping(gym.Wrapper):
             remaining = self._dist[taxi_cell, pass_cell] + self._dist[pass_cell, dest_cell]
         return -float(remaining)
 
+    def reset(self, **kwargs):
+        self._steps = 0
+        return self.env.reset(**kwargs)
+
+    def stranded_cost(self) -> float:
+        """Discounted cost of staying stuck (-1 per step) until the time limit."""
+        remaining = max(self.max_steps - self._steps, 0)
+        return -self.gamma * (1 - self.gamma**remaining) / (1 - self.gamma)
+
     def step(self, action):
         phi_before = self.potential(self.env.unwrapped.s)
         obs, reward, terminated, truncated, info = self.env.step(action)
+        self._steps += 1
         info["original_reward"] = reward
 
+        # In Taxi, -10 is only given for an illegal pickup or dropoff.
+        if self.illegal_action_penalty is not None and reward == ILLEGAL_ACTION_REWARD:
+            reward = self.illegal_action_penalty
+
         if info.get("out_of_fuel", False):
-            reward += self.out_of_fuel_penalty
+            if self.out_of_fuel_penalty == STRANDED:
+                reward += self.stranded_cost()
+            else:
+                reward += self.out_of_fuel_penalty
 
         if self.shaping:
             # Terminal states have potential 0; a time-limit truncation is not terminal.
-            phi_after = 0.0 if terminated else self.potential(self.env.unwrapped.s)
+            # With keep_potential_on_failure, running out of fuel keeps the potential
+            # of the last state, so failing far from the goal gives no shaping bonus.
+            out_of_fuel = info.get("out_of_fuel", False)
+            if terminated and not (out_of_fuel and self.keep_potential_on_failure):
+                phi_after = 0.0
+            else:
+                phi_after = self.potential(self.env.unwrapped.s)
             shaping_term = self.gamma * phi_after - phi_before
             info["shaping"] = shaping_term
             reward += shaping_term

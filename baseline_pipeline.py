@@ -6,7 +6,9 @@ instance on every call. No training runs automatically when importing this file.
 """
 
 import argparse
+import functools
 import importlib
+import inspect
 import json
 import time
 from pathlib import Path
@@ -45,6 +47,37 @@ def make_fuel_env():
     return TaxiFuel(make_features_env())
 
 
+def make_modified_env(gamma=0.99):
+    """One-hot + fuel + reward, built by envs.factory (shared with train.py)."""
+    from envs.factory import make_modified_env as factory
+    return factory(gamma=gamma)
+
+
+ENV_FACTORIES = {"original": make_original_env, "features": make_features_env,
+                 "fuel": make_fuel_env, "modified": make_modified_env}
+
+
+SB3_DEFAULT_GAMMA = 0.99  # same default for DQN, PPO and A2C
+
+
+def bind_agent_gamma(env_factory, hyperparameters):
+    """Give the agent's discount factor to factories that take a ``gamma``.
+
+    Potential-based shaping only keeps the optimal policy unchanged when it
+    uses the agent's gamma, so the environment cannot keep a fixed 0.99 when a
+    configuration changes gamma. Factories without ``gamma`` are unchanged.
+    Returns the factory to use and the gamma given to it (or None).
+    """
+    try:
+        parameters = inspect.signature(env_factory).parameters
+    except (TypeError, ValueError):
+        return env_factory, None
+    if "gamma" not in parameters:
+        return env_factory, None
+    gamma = float(hyperparameters.get("gamma", SB3_DEFAULT_GAMMA))
+    return functools.partial(env_factory, gamma=gamma), gamma
+
+
 def taxi_success(terminated, truncated, info):
     """Success rule for original Taxi and the fuel wrapper in the supplied repo.
 
@@ -67,6 +100,9 @@ def evaluate_agent(model, n_episodes=1000, first_seed=1000,
             seed = first_seed + episode
             observation, info = eval_env.reset(seed=seed)
             total_reward = 0.0
+            # Reward of the unmodified Taxi; reward wrappers keep it in
+            # info["original_reward"], so environments stay comparable.
+            original_reward = 0.0
             steps = 0
             done = False
             while not done:
@@ -75,12 +111,14 @@ def evaluate_agent(model, n_episodes=1000, first_seed=1000,
                     int(np.asarray(action).item())
                 )
                 total_reward += reward
+                original_reward += info.get("original_reward", reward)
                 steps += 1
                 done = terminated or truncated
             results.append({
                 "episode": episode + 1,
                 "seed": seed,
                 "reward": total_reward,
+                "original_reward": original_reward,
                 "steps": steps,
                 "success": int(success_fn(terminated, truncated, info)),
                 "terminated": bool(terminated),
@@ -95,6 +133,7 @@ def evaluate_agent(model, n_episodes=1000, first_seed=1000,
 def summarise_evaluation(results):
     return {
         "mean_reward": float(results["reward"].mean()),
+        "mean_original_reward": float(results["original_reward"].mean()),
         "success_rate": float(results["success"].mean() * 100),
         "mean_steps": float(results["steps"].mean()),
         "fuel_exhaustion_rate": float(results["out_of_fuel"].mean() * 100),
@@ -136,6 +175,7 @@ class EvaluationCallback(BaseCallback):
             self.run_dir / "learning_curve.csv", index=False)
         print(f"Steps: {self.num_timesteps:,} | "
               f"Reward: {metrics['mean_reward']:.2f} | "
+              f"Original reward: {metrics['mean_original_reward']:.2f} | "
               f"Success: {metrics['success_rate']:.2f}% | "
               f"Mean length: {metrics['mean_steps']:.2f}", flush=True)
         self.eval_seconds += time.perf_counter() - start
@@ -190,6 +230,10 @@ def train_agent(algorithm, total_timesteps=1_000_000, seed=42,
         "gymnasium_version": gym.__version__, "sb3_version": sb3.__version__,
         "torch_version": str(torch.__version__),
     }
+    # Done after recording env_factory, whose name identifies completed runs.
+    env_factory, env_gamma = bind_agent_gamma(env_factory, hyperparameters)
+    if env_gamma is not None:
+        config["env_gamma"] = env_gamma
     with (run_dir / "config.json").open("w") as file:
         json.dump(config, file, indent=4)
 
@@ -199,6 +243,8 @@ def train_agent(algorithm, total_timesteps=1_000_000, seed=42,
             "MlpPolicy", train_env, seed=seed, device="cpu",
             verbose=0, **hyperparameters,
         )
+        if env_gamma is not None and model.gamma != env_gamma:
+            raise ValueError(f"Environment gamma {env_gamma} differs from agent gamma {model.gamma}")
         callback = EvaluationCallback(
             run_dir, env_factory, eval_freq, n_periodic_episodes,
             save_freq, periodic_first_seed, success_fn,
@@ -232,8 +278,7 @@ def train_agent(algorithm, total_timesteps=1_000_000, seed=42,
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--algorithm", choices=ALGORITHMS, required=True)
-    parser.add_argument("--env", choices=["original", "features", "fuel"],
-                        default="original")
+    parser.add_argument("--env", choices=list(ENV_FACTORIES), default="original")
     parser.add_argument("--env-factory", help="Custom factory as module:function")
     parser.add_argument("--env-name", help="Label for a custom environment")
     parser.add_argument("--timesteps", type=int, default=1_000_000)
@@ -248,9 +293,7 @@ def main():
     parser.add_argument("--periodic-first-seed", type=int, default=12_000)
     args = parser.parse_args()
 
-    factories = {"original": make_original_env, "features": make_features_env,
-                 "fuel": make_fuel_env}
-    factory = factories[args.env]
+    factory = ENV_FACTORIES[args.env]
     env_name = args.env
     if args.env_factory:
         if not args.env_name:

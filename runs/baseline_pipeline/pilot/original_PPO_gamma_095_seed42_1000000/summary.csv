@@ -1,0 +1,2 @@
+algorithm,environment,config,seed,timesteps,training_time,periodic_evaluation_time,mean_reward,success_rate,mean_steps,fuel_exhaustion_rate
+PPO,original,gamma_095,42,1001472,444.5341335539997,58.373391406992596,-200.0,0.0,200.0,0.0

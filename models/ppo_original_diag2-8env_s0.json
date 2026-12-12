@@ -1,0 +1,15 @@
+{
+  "run": "ppo_original_diag2-8env_s0",
+  "algo": "ppo",
+  "seed": 0,
+  "timesteps": 300000,
+  "n_envs": 8,
+  "hyperparameters": {
+    "n_steps": 256,
+    "ent_coef": 0.01
+  },
+  "env": {
+    "mods": []
+  },
+  "train_seconds": 369.9
+}

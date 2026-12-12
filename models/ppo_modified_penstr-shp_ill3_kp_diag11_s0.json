@@ -1,0 +1,31 @@
+{
+  "run": "ppo_modified_penstr-shp_ill3_kp_diag11_s0",
+  "algo": "ppo",
+  "seed": 0,
+  "timesteps": 2000000,
+  "n_envs": 8,
+  "hyperparameters": {
+    "n_steps": 128,
+    "batch_size": 256,
+    "n_epochs": 4,
+    "learning_rate": 0.001,
+    "ent_coef": 0.01
+  },
+  "env": {
+    "mods": [
+      "fuel",
+      "reward"
+    ],
+    "capacity": 8,
+    "station": [
+      2,
+      2
+    ],
+    "out_of_fuel_penalty": "stranded",
+    "shaping": true,
+    "gamma": 0.99,
+    "illegal_action_penalty": -3.0,
+    "keep_potential_on_failure": true
+  },
+  "train_seconds": 777.5
+}
