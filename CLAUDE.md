@@ -83,7 +83,7 @@ Extra só se sobrar tempo: paredes aleatórias (exige subclasse, a tabela `P` é
 - **Modificações independentes** (pedido do Joe, 2026-12-11): `--mods features fuel reward` (qualquer subconjunto) em vez de `--env`; `--env original` = nenhuma, `--env modified` = todas. Em `make_taxi_env(mods=[...])` igual (`make_taxi_env("original")` continua a funcionar). Combustível sem `features` usa `TaxiOneHotObservation` (one-hot de 500, a mesma representação que o SB3 usa no original) e acrescenta o combustível (501 valores).
 - Nomes dos runs: `<algo>_<original|modified|features+fuel|...>[_pen20-shp|_shp]_<tag>_s<seed>`.
 - Lotes extra no `run_batch.py`: `ladder` (original → +features → +fuel → +reward, cumulativo) e `single` (cada modificação sozinha); `--algo` escolhe o algoritmo (PPO por defeito).
-- Divisão de trabalho: o Joe está a fazer a pipeline de treino/avaliação no ambiente original (resultados de referência) na branch dele; foi-lhe sugerido usar `train.py`/`run_batch.py` e focar-se no `evaluate.py` e nos gráficos.
+- Divisão de trabalho: o Joe fez a pipeline de treino/avaliação partilhada (ver secção abaixo), que substitui o `evaluate.py` previsto.
 - Ambientes construídos sempre via `envs.make_taxi_env` (treino e avaliação iguais); `TaxiEpisodeStats` é o wrapper mais exterior.
 - Saídas: `models/<run>.zip` + `.json` (configuração), `runs/<run>/` (TensorBoard + `progress.csv`). Métricas `taxi/*`: delivery_rate, out_of_fuel_rate, original_return, episode_length, illegal_actions (média dos últimos 100 episódios).
 - `torch.set_num_threads(1)`: 1 núcleo por treino; correr vários em paralelo (6 em paralelo no portátil → ~400 passos/s cada).
@@ -91,17 +91,25 @@ Extra só se sobrar tempo: paredes aleatórias (exige subclasse, a tabela `P` é
 - Cada processo leva ~15–20 s só a importar o torch (custo fixo, desprezável em treinos de minutos).
 - PC de casa: i5-12400F (6 núcleos / 12 threads) → `--jobs 6` (pode testar-se 8).
 
-## Plano até à entrega (definido em 2026-12-11)
+## Pipeline partilhada do Joe (`experiments.py` + `baseline_pipeline.py`, decidido em 2026-12-12)
 
-1. Ablação da recompensa (PPO, 4 configs × 2–3 seeds) + ver quantos passos são precisos → fixar config final.
-2. Afinação de hiperparâmetros (grelha pequena por algoritmo, ambiente modificado).
-3. Treinos finais: 3 algoritmos × 2 ambientes × 5 seeds, divididos pelas máquinas.
-4. `evaluate.py`: episódios determinísticos com seeds fixas; taxa de entregas, retorno original, passos, sem combustível; média ± desvio entre seeds → CSV.
-5. Gráficos (curvas de aprendizagem a partir de `progress.csv`, barras das métricas finais) e GIFs de episódios (antes/depois do treino).
-6. Opcional: baseline Q-learning tabular (argumento "redes neuronais justificáveis").
-7. Apresentação.
+- Protocolo oficial de afinação e avaliação final **nos dois ambientes**; o `train.py`/`run_batch.py` fica para a exploração rápida (ablação da recompensa, ladder). Protocolo completo em `README_experiments.md`.
+- Etapas: `smoke` → `pilot` (1M passos, seed 42, 29 configurações: DQN 3, PPO 13, A2C 13; validação nas seeds 20000–20999) → `select` (escolhe 1 configuração por algoritmo **no original**, escreve `experiment_selection.json`) → `final` (default + escolhida, seeds 43–45, teste nas seeds 30000–30999).
+- Alterações nossas (branch `shared-pipeline`): `--env modified` (`envs.factory.make_modified_env`); recompensa original na avaliação (`mean_original_reward`, é esta que se compara); gamma do agente passado ao shaping (`env_gamma`); `--jobs N`, `--shard i/n`, `--move-incomplete`, `--summarise-only`.
+- Cuidado: o nome da factory identifica os runs já feitos, por isso **não mudar os valores por defeito de `make_modified_env` a meio de uma etapa** (os runs antigos seriam reaproveitados sem aviso).
+- Velocidade medida em 2026-12-12 (portátil, 6 em paralelo, com avaliações): DQN ~860 passos/s, PPO ~620, A2C ~580 → 20–30 min por treino de 1M passos; `pilot` de um ambiente (29 runs) ≈ 2,5 h com `--jobs 6`.
+- Resultados do Joe no original ainda não estão no repositório (`runs/` é gitignored): pedir as pastas `runs/baseline_pipeline/pilot/original_*` e copiá-las antes de correr, para serem saltadas.
 
-**Próximo passo:** ablação da recompensa (correr em casa, máquina mais potente).
+## Plano até à entrega (definido em 2026-12-11, atualizado em 2026-12-12)
+
+1. Ablação da recompensa (`run_batch.py ablation`, PPO, 4 configs × 3 seeds, 200k passos) → fixar a configuração de `make_modified_env`.
+2. `pilot` nos dois ambientes (`experiments.py`), dividido pelas máquinas.
+3. `select` (no original) → `final` nos dois ambientes.
+4. Gráficos (curvas a partir de `learning_curve.csv`, barras a partir de `aggregate_*.csv`) e GIFs de episódios.
+5. Opcional: baseline Q-learning tabular (argumento "redes neuronais justificáveis").
+6. Apresentação.
+
+**Próximo passo:** ablação da recompensa no PC de casa; `pilot` do original no portátil.
 
 ## Setup numa máquina nova
 
