@@ -47,14 +47,21 @@ def make_fuel_env():
     return TaxiFuel(make_features_env())
 
 
-def make_modified_env(gamma=0.99):
-    """One-hot + fuel + reward, built by envs.factory (shared with train.py)."""
-    from envs.factory import make_modified_env as factory
+def make_modified_k_env(gamma=0.99):
+    """One-hot + fuel + reward setting K, built by envs.factory (shared with train.py)."""
+    from envs.factory import make_modified_k_env as factory
+    return factory(gamma=gamma)
+
+
+def make_modified_d_env(gamma=0.99):
+    """One-hot + fuel + reward setting D, built by envs.factory (shared with train.py)."""
+    from envs.factory import make_modified_d_env as factory
     return factory(gamma=gamma)
 
 
 ENV_FACTORIES = {"original": make_original_env, "features": make_features_env,
-                 "fuel": make_fuel_env, "modified": make_modified_env}
+                 "fuel": make_fuel_env, "modified_k": make_modified_k_env,
+                 "modified_d": make_modified_d_env}
 
 
 SB3_DEFAULT_GAMMA = 0.99  # same default for DQN, PPO and A2C

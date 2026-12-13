@@ -91,11 +91,33 @@ def make_taxi_env(
     return TaxiEpisodeStats(env)
 
 
-def make_modified_env(gamma: float = 0.99) -> gym.Env:
-    """Modified Taxi (one-hot + fuel + reward) with the default settings.
+# The two reward settings of the final comparison (decided 2026-12-13). Both use
+# the same task (one-hot + fuel, capacity 8, station (2,2)) and potential-based
+# shaping that keeps the last potential when the tank runs dry (no bonus for
+# failing). They differ in how failures are priced, and each one suits a
+# different algorithm family in our tests:
+#   K: running dry costs the discounted -1 per step until the time limit
+#      ("stranded") and illegal pickup/dropoff cost -1 -> PPO/A2C learn, DQN does not.
+#   D: no out-of-fuel penalty, illegal pickup/dropoff keep the original -10
+#      -> DQN learns, PPO/A2C learn to run dry on purpose.
+MODIFIED_CONFIGS = {
+    "modified_k": dict(out_of_fuel_penalty="stranded", illegal_action_penalty=-1.0,
+                       keep_potential_on_failure=True),
+    "modified_d": dict(out_of_fuel_penalty=0.0, illegal_action_penalty=None,
+                       keep_potential_on_failure=True),
+}
 
-    Zero-argument factory with a stable name, used by the shared experiment
-    pipeline (experiments.py --env modified). The pipeline passes the agent's
+
+def make_modified_k_env(gamma: float = 0.99) -> gym.Env:
+    """Modified Taxi with reward setting K (see MODIFIED_CONFIGS).
+
+    Factory with a stable name for the shared experiment pipeline
+    (experiments.py --env modified_k). The pipeline passes the agent's
     ``gamma`` so the potential-based shaping matches it.
     """
-    return make_taxi_env(variant="modified", gamma=gamma)
+    return make_taxi_env(mods=("fuel", "reward"), gamma=gamma, **MODIFIED_CONFIGS["modified_k"])
+
+
+def make_modified_d_env(gamma: float = 0.99) -> gym.Env:
+    """Modified Taxi with reward setting D (see MODIFIED_CONFIGS); --env modified_d."""
+    return make_taxi_env(mods=("fuel", "reward"), gamma=gamma, **MODIFIED_CONFIGS["modified_d"])

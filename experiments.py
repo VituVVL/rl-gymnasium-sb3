@@ -8,10 +8,10 @@ Examples (from repository root):
     python experiments.py --stage final --env original
 
 Parallel runs and several machines:
-    python experiments.py --env modified --jobs 6 --shard 0/2   # machine 1
-    python experiments.py --env modified --jobs 6 --shard 1/2   # machine 2
-    python experiments.py --env modified --summarise-only       # after copying results
-    python experiments.py --env modified --jobs 6 --move-incomplete   # resume after a stop
+    python experiments.py --env modified_k --jobs 6 --shard 0/2   # machine 1
+    python experiments.py --env modified_k --jobs 6 --shard 1/2   # machine 2
+    python experiments.py --env modified_k --summarise-only       # after copying results
+    python experiments.py --env modified_k --jobs 6 --move-incomplete   # resume after a stop
 
 Use --env-factory module:function --env-name NAME for new environments.
 """
@@ -172,8 +172,8 @@ PROTOCOL = {
 
 # Same names as baseline_pipeline.ENV_FACTORIES (kept here so that --dry-run
 # and --stage select work without importing the RL libraries).
-# modified = one-hot + fuel + reward (envs.factory.make_modified_env).
-ENVIRONMENTS = ["original", "features", "fuel", "modified"]
+# modified_k / modified_d = one-hot + fuel + reward settings K / D (envs.factory).
+ENVIRONMENTS = ["original", "features", "fuel", "modified_k", "modified_d"]
 
 
 def import_callable(spec):

@@ -94,16 +94,21 @@ python experiments.py --env original --algorithms DQN
 
 Pode também selecionar vários algoritmos, por exemplo `--algorithms PPO A2C`. Recomenda-se que as máquinas trabalhem em ambientes ou algoritmos distintos, sem escrever simultaneamente na mesma pasta de resultados. Copiar as pastas de resultados para uma máquina central, preservando a estrutura.
 
-### Ambiente modificado completo, treinos em paralelo e várias máquinas
+### Ambientes modificados, treinos em paralelo e várias máquinas
 
-`--env modified` usa `envs.factory.make_modified_env`: observação one-hot (como no original) + combustível + recompensa (penalização por ficar sem combustível e shaping baseado em potencial), o mesmo ambiente do `train.py --env modified`. A observação por características (`--env features`) ficou de fora do modificado porque piorou muito a aprendizagem nos testes de 2026-12-12; a configuração final da recompensa ainda está a ser decidida (ver `CLAUDE.md`). A pipeline passa o `gamma` de cada configuração ao ambiente, para o shaping usar o mesmo gamma do agente (`env_gamma` no `config.json`). A avaliação guarda também a recompensa do Taxi original (`original_reward` em `evaluation.csv`, `mean_original_reward` nos resumos), que é a que se compara entre ambientes.
+Há dois ambientes modificados, com a mesma tarefa e duas recompensas diferentes (definidas em `envs.factory.MODIFIED_CONFIGS`). Ambos usam a observação one-hot (como no original) + combustível (capacidade 8, posto em (2,2)) + shaping baseado em potencial, que mantém o potencial quando o depósito fica vazio (sem bónus por falhar):
+
+- `--env modified_k`: ficar sem combustível custa −1 por passo até ao limite de tempo (descontado, "stranded"); apanhar/largar ilegais custam −1. Nos testes, o PPO e o A2C aprendem e o DQN não.
+- `--env modified_d`: sem penalização por ficar sem combustível; apanhar/largar ilegais mantêm o −10 original. Nos testes, o DQN aprende e o PPO e o A2C ficam sem combustível de propósito.
+
+Corre-se a etapa `final` com os dois, para comparar como cada família de algoritmos reage à recompensa. A observação por características (`--env features`) ficou de fora porque piorou muito a aprendizagem nos testes de 2026-12-12 (ver `CLAUDE.md`). A pipeline passa o `gamma` de cada configuração ao ambiente, para o shaping usar o mesmo gamma do agente (`env_gamma` no `config.json`). A avaliação guarda também a recompensa do Taxi original (`original_reward` em `evaluation.csv`, `mean_original_reward` nos resumos), que é a que se compara entre ambientes.
 
 ```bash
-python experiments.py --env modified --jobs 6                  # 6 treinos ao mesmo tempo, 1 núcleo cada
-python experiments.py --env modified --jobs 6 --shard 0/2      # máquina 1: metade dos treinos
-python experiments.py --env modified --jobs 6 --shard 1/2      # máquina 2: a outra metade
-python experiments.py --env modified --summarise-only          # refazer os CSV depois de juntar pastas
-python experiments.py --env modified --jobs 6 --move-incomplete  # retomar depois de uma interrupção
+python experiments.py --stage final --env modified_k --jobs 6                  # 6 treinos ao mesmo tempo, 1 núcleo cada
+python experiments.py --stage final --env modified_k --jobs 6 --shard 0/2      # máquina 1: metade dos treinos
+python experiments.py --stage final --env modified_k --jobs 6 --shard 1/2      # máquina 2: a outra metade
+python experiments.py --stage final --env modified_k --summarise-only          # refazer os CSV depois de juntar pastas
+python experiments.py --stage final --env modified_k --jobs 6 --move-incomplete  # retomar depois de uma interrupção
 ```
 
 Com `--jobs` maior que 1, a saída de cada treino vai para `runs/baseline_pipeline/<etapa>/_logs/<run>.log` e a consola mostra uma linha por treino terminado. `--move-incomplete` move as pastas de treinos interrompidos para `<etapa>/_incomplete/` (não apaga nada) e volta a treiná-los. Referência medida num i5-12400F (12 threads) com 6 treinos em paralelo: ~860 passos/s (DQN) e ~600 passos/s (PPO, A2C), ou seja 20–30 min por treino de 1M passos.
