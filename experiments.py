@@ -159,7 +159,7 @@ PROTOCOL = {
     },
     "final": {
         "total_timesteps": 1_000_000,
-        "seeds": [43, 44, 45],
+        "seeds": [43, 44, 45, 46, 47],
         "eval_freq": 50_000,
         "n_periodic_episodes": 100,
         "save_freq": 250_000,

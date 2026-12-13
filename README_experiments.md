@@ -130,7 +130,7 @@ python experiments.py --stage final --env original
 python experiments.py --stage final --env fuel
 ```
 
-Para uma configuração personalizada, manter `--env-factory` e `--env-name` usados na fase inicial. A etapa final repete as configurações predefinidas e selecionadas com **três novas sementes de treino (43, 44, 45)** e 1 000 episódios de teste com sementes **30 000–30 999**, distintas das de validação. Se a configuração predefinida tiver sido selecionada, não é repetida duas vezes. Há 9–18 treinos finais por ambiente, dependendo das escolhas. Não usar os testes finais para voltar a escolher hiperparâmetros. Se o prazo não permitir todos os ambientes intermédios, priorizar o original e o modificado final; as ablações são opcionais.
+Para uma configuração personalizada, manter `--env-factory` e `--env-name` usados na fase inicial. A etapa final repete as configurações predefinidas e selecionadas com **cinco novas sementes de treino (43–47; as 46 e 47 foram acrescentadas em 2026-12-13)** e 1 000 episódios de teste com sementes **30 000–30 999**, distintas das de validação. Se a configuração predefinida tiver sido selecionada, não é repetida duas vezes. Há 15–30 treinos finais por ambiente, dependendo das escolhas. Não usar os testes finais para voltar a escolher hiperparâmetros. Se o prazo não permitir todos os ambientes intermédios, priorizar o original e o modificado final; as ablações são opcionais.
 
 ## 4. Ficheiros produzidos
 

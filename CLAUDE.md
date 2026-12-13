@@ -99,7 +99,20 @@ Tabela com todos os treinos exploratórios (122 runs, configuração e métricas
 
 **Decisão (2026-12-13):** o final corre com as **duas** recompensas, como dois ambientes (`modified_k`, `modified_d` em `envs.factory.MODIFIED_CONFIGS`), para os três algoritmos: tabela algoritmo × recompensa. O antigo `--env modified` da pipeline (−20, ilegais −10) foi retirado. No `train.py` o preset `--env modified` continua a ser só a lista de modificações (`fuel reward`); a recompensa vem das opções da linha de comandos.
 
-Ideias para a apresentação: armadilha do −10; features piores que one-hot; suicídio por falta de combustível; bónus do shaping nos terminais de falha; recompensas diferentes favorecem algoritmos diferentes.
+**Final com 3 seeds (43–45), taxa de sucesso determinística (%), média:**
+
+| | Original | K | D |
+|---|---|---|---|
+| DQN default | 4,0 | 82,2 | 86,9 |
+| DQN `exploration_05` | 78,9 | 14,9 | 95,4 |
+| PPO default | 0 | 78,9 | 0 |
+| PPO `entropy_030` | 83,5 | 48,2 | 6,0 |
+| A2C default | 0 | 83,3 | 0 |
+
+- Com a K, os valores por defeito do SB3 passam a aprender; as configurações escolhidas no original (mais exploração) pioram nela: **os hiperparâmetros afinados no original não se transferem**. Com a D, o PPO/A2C ficam sem combustível ao ~9.º passo; o DQN aprende com as duas configurações. O teste rápido (DQN 0% na K) era só da `exploration_05`.
+- **Variância entre seeds:** os maus resultados isolados (DQN `exploration_05` s45 no original: 39,8%; PPO default s44 na K: 49,5%) não são seeds "más": as curvas (`learning_curve.csv`) chegaram a 90–100% e caíram nos últimos 100–150k passos. O modelo final é uma fotografia de uma política que oscila. Por isso foram **acrescentadas as seeds 46 e 47** ao final (5 seeds; Henderson et al. 2018 recomendam ≥5) e a apresentação deve mostrar curvas com média ± desvio entre seeds.
+
+Ideias para a apresentação: armadilha do −10; features piores que one-hot; suicídio por falta de combustível; bónus do shaping nos terminais de falha; recompensas diferentes favorecem algoritmos diferentes; hiperparâmetros não se transferem entre ambientes; oscilação da política no fim do treino.
 
 ## Velocidade de treino (medido em 2026-12-11, portátil, 8 núcleos lógicos)
 
@@ -126,8 +139,8 @@ Ideias para a apresentação: armadilha do −10; features piores que one-hot; s
 
 - Protocolo oficial de afinação e avaliação final **nos dois ambientes**; o `train.py`/`run_batch.py` fica para a exploração rápida (ablação da recompensa, ladder). Protocolo completo em `README_experiments.md`.
 - **Resultados do Joe no original (pilot + select + final feitos, no git):** escolhidos `DQN exploration_05` (`exploration_fraction=0.5`), `PPO entropy_030` (`ent_coef=0.3`), `A2C default` (todas as 16 configurações de A2C a 0%). Final (seeds 43–45, taxa de sucesso determinística): DQN default 4,0 ± 3,8%; **DQN exploration_05 78,9 ± 33,9%** (100 / 96,8 / 39,8); PPO default 0%; **PPO entropy_030 83,5 ± 2,7%**; A2C default 0%.
-- **Decidido (2026-12-13), proposta do Joe:** comparação controlada, com os mesmos hiperparâmetros escolhidos no original, 1M passos e seeds 43–45 nos ambientes modificados (`--stage final --env modified_k` / `modified_d`). A proposta anterior de mudar a grelha e acrescentar `n_envs` foi abandonada. Os testes do `train.py` ficam como material de análise (porquê).
-- Etapas: `smoke` → `pilot` (1M passos, seed 42, 29 configurações: DQN 3, PPO 13, A2C 13; validação nas seeds 20000–20999) → `select` (escolhe 1 configuração por algoritmo **no original**, escreve `experiment_selection.json`) → `final` (default + escolhida, seeds 43–45, teste nas seeds 30000–30999).
+- **Decidido (2026-12-13), proposta do Joe:** comparação controlada, com os mesmos hiperparâmetros escolhidos no original, 1M passos e as mesmas seeds nos ambientes modificados (`--stage final --env modified_k` / `modified_d`). A proposta anterior de mudar a grelha e acrescentar `n_envs` foi abandonada. Os testes do `train.py` ficam como material de análise (porquê).
+- Etapas: `smoke` → `pilot` (1M passos, seed 42, 29 configurações: DQN 3, PPO 13, A2C 13; validação nas seeds 20000–20999) → `select` (escolhe 1 configuração por algoritmo **no original**, escreve `experiment_selection.json`) → `final` (default + escolhida, seeds 43–47 (46 e 47 acrescentadas em 2026-12-13), teste nas seeds 30000–30999).
 - Alterações nossas (branch `shared-pipeline`): `--env modified` (`envs.factory.make_modified_env`); recompensa original na avaliação (`mean_original_reward`, é esta que se compara); gamma do agente passado ao shaping (`env_gamma`); `--jobs N`, `--shard i/n`, `--move-incomplete`, `--summarise-only`.
 - Cuidado: o nome do ambiente identifica os runs já feitos, por isso **não mudar `MODIFIED_CONFIGS` a meio de uma etapa** (os runs antigos seriam reaproveitados sem aviso).
 - Velocidade medida em 2026-12-12 (PC de casa i5-12400F, 6 em paralelo, com avaliações; o portátil é mais lento): DQN ~860 passos/s, PPO ~620, A2C ~580 → 20–30 min por treino de 1M passos; `pilot` de um ambiente (29 runs) ≈ 2,5 h com `--jobs 6`.
