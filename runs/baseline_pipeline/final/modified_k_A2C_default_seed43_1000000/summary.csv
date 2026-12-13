@@ -1,0 +1,2 @@
+algorithm,environment,config,seed,timesteps,training_time,periodic_evaluation_time,mean_reward,mean_original_reward,success_rate,mean_steps,fuel_exhaustion_rate
+A2C,modified_k,default,43,1000000,1091.175820999997,28.25156920003792,-4.166601041715051,-201.572,87.7,33.356,1.4000000000000001

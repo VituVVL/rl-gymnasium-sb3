@@ -1,0 +1,2 @@
+algorithm,environment,config,seed,timesteps,training_time,periodic_evaluation_time,mean_reward,mean_original_reward,success_rate,mean_steps,fuel_exhaustion_rate
+DQN,modified_k,default,45,1000000,733.4039039999989,34.74327839999751,8.790200000000008,-96.049,94.8,23.302,0.0
