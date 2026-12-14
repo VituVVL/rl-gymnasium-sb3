@@ -151,7 +151,7 @@ Ideias para a apresentação: armadilha do −10; features piores que one-hot; s
 1. ~~Ablação da recompensa~~ feita (e muitos testes extra, ver acima); ~~fixar a recompensa do modificado~~: duas, K e D.
 2. ~~`pilot` + `select` + `final` no original~~ (Joe).
 3. `final` em `modified_k` e `modified_d` (15 treinos cada, ~1,5 h por máquina): PC e notebook, um ambiente cada.
-4. Gráficos (curvas a partir de `learning_curve.csv`, barras a partir de `aggregate_*.csv`) e GIFs de episódios. O Joe está a fazer os notebooks de metodologia e de análise do original.
+4. Gráficos da comparação feitos: `python plot_results.py` → `figures/learning_curves.png`, `success_rate.png`, `original_reward.png` (lê as pastas do final; cores do notebook do Joe, escurecidas para o fundo preto). Faltam GIFs de episódios. O Joe está a fazer os notebooks de metodologia e de análise do original.
 5. Opcional: baseline Q-learning tabular (argumento "redes neuronais justificáveis").
 6. Apresentação. Fio condutor: o desenho da recompensa interage com a família do algoritmo (Q-learning vs. otimização da política); ver testes acima.
 
