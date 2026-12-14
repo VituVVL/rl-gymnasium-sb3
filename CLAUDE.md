@@ -99,15 +99,17 @@ Tabela com todos os treinos exploratórios (122 runs, configuração e métricas
 
 **Decisão (2026-12-13):** o final corre com as **duas** recompensas, como dois ambientes (`modified_k`, `modified_d` em `envs.factory.MODIFIED_CONFIGS`), para os três algoritmos: tabela algoritmo × recompensa. O antigo `--env modified` da pipeline (−20, ilegais −10) foi retirado. No `train.py` o preset `--env modified` continua a ser só a lista de modificações (`fuel reward`); a recompensa vem das opções da linha de comandos.
 
-**Final com 3 seeds (43–45), taxa de sucesso determinística (%), média:**
+**Final com 5 seeds (43–47), taxa de sucesso determinística (%), média ± desvio entre seeds** (resumos: `runs/baseline_pipeline/final/summary_*.csv`, refazer com `--summarise-only`):
 
 | | Original | K | D |
 |---|---|---|---|
-| DQN default | 4,0 | 82,2 | 86,9 |
-| DQN `exploration_05` | 78,9 | 14,9 | 95,4 |
-| PPO default | 0 | 78,9 | 0 |
-| PPO `entropy_030` | 83,5 | 48,2 | 6,0 |
-| A2C default | 0 | 83,3 | 0 |
+| DQN default | 2,4 ± 3,4 | 75,0 ± 17,4 | 90,7 ± 7,3 |
+| DQN `exploration_05` | 81,1 ± 25,8 | 12,6 ± 9,0 | 90,7 ± 9,8 |
+| PPO default | 0 | 85,2 ± 20,2 | 0 |
+| PPO `entropy_030` | 83,1 ± 6,8 | 51,0 ± 13,2 | 3,6 ± 6,2 |
+| A2C default | 0 | 82,7 ± 7,6 | 0 |
+
+Recompensa original média: na K entre −150 e −1340 (muitas ilegais a −1 pelo caminho, 35–175 passos); na D o DQN fica perto do ótimo (−1 a −4, ~20 passos).
 
 - Com a K, os valores por defeito do SB3 passam a aprender; as configurações escolhidas no original (mais exploração) pioram nela: **os hiperparâmetros afinados no original não se transferem**. Com a D, o PPO/A2C ficam sem combustível ao ~9.º passo; o DQN aprende com as duas configurações. O teste rápido (DQN 0% na K) era só da `exploration_05`.
 - **Variância entre seeds:** os maus resultados isolados (DQN `exploration_05` s45 no original: 39,8%; PPO default s44 na K: 49,5%) não são seeds "más": as curvas (`learning_curve.csv`) chegaram a 90–100% e caíram nos últimos 100–150k passos. O modelo final é uma fotografia de uma política que oscila. Por isso foram **acrescentadas as seeds 46 e 47** ao final (5 seeds; Henderson et al. 2018 recomendam ≥5) e a apresentação deve mostrar curvas com média ± desvio entre seeds.
