@@ -172,7 +172,7 @@ Ignorados (ver `.gitignore`): `.idea/`, HTML/`_files` do Moodle, `logs/`, `video
 
 **Resultados partilhados pelo git (decidido em 2026-12-12)**, em vez de copiar pastas entre máquinas:
 - `runs/*/progress.csv` e `models/*.json` (runs do `train.py`: ablação, ladder).
-- Em `runs/baseline_pipeline/`: `config.json`, os CSV e `final_model.zip` de cada run (o `train.monitor.csv` e o `final_model.zip` são precisos para o `--stage select` reconhecer runs completas).
+- Em `runs/baseline_pipeline/`: `config.json`, os CSV e `final_model.zip` de cada run (desde 2026-12-15 o `experiments.py` só exige `config.json`, `summary.csv`, `evaluation.csv` e `learning_curve.csv` para reconhecer runs completas; o zip de entrega leva sem `train.monitor.csv` (~76 MB) nem os modelos do pilot).
 - Ficam fora: `smoke/`, `_logs/`, `_incomplete/` e os `summary_*.csv`/`aggregate_*.csv` de cada etapa (cada máquina escreve os seus, dariam conflitos); refazê-los com `--summarise-only` depois do `git pull`.
 - Cada máquina só faz commit das suas pastas; `git pull --rebase` antes do `git push`.
 

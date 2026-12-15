@@ -254,8 +254,10 @@ def expected_config(stage, env_name, algorithm, name, seed, hyperparameters):
     }
 
 
-REQUIRED_FILES = ["config.json", "summary.csv", "evaluation.csv",
-                  "learning_curve.csv", "train.monitor.csv", "final_model.zip"]
+# summary.csv is written last by train_agent, so it marks a finished run.
+# train.monitor.csv and final_model.zip are not required: the submitted
+# results leave out the (large) training monitors and the pilot models.
+REQUIRED_FILES = ["config.json", "summary.csv", "evaluation.csv", "learning_curve.csv"]
 
 
 def is_incomplete(run_dir):

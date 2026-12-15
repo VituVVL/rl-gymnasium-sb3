@@ -29,7 +29,7 @@ Na fase final, realizámos **75 treinos** (3 ambientes × 5 configurações × 5
 | Joseph | Exploração do ambiente original, desenvolvimento da pipeline de treino e avaliação, afinação de hiperparâmetros e análise dos resultados de referência. |
 | Victor | Implementação das duas variantes do ambiente e realização das experiências nos ambientes modificados. |
 | Rodrigo | Avaliação final e comparação dos resultados entre os três ambientes. |
-| Marvin | |
+| Marvin | Preparação da apresentação e revisão dos resultados finais. |
 
 ## Instalação
 
@@ -53,7 +53,6 @@ source .venv/bin/activate
 
 ```bash
 python -m pip install -r requirements.txt
-python -m pip install pandas matplotlib scipy
 ```
 
 Os agentes utilizam redes pequenas (`MlpPolicy`) e foram treinados em CPU.
@@ -68,17 +67,29 @@ python experiments.py --stage smoke --env original
 
 O [guia de experiências](README_experiments.md) descreve os comandos para os treinos completos. Para acompanhar os treinos realizados com `train.py` no TensorBoard, usar `tensorboard --logdir runs`.
 
+Os resultados dos 75 treinos finais estão em `runs/baseline_pipeline/final/`. Os comandos seguintes refazem as tabelas, os gráficos e os GIFs a partir desses resultados, sem treinar de novo (cerca de um minuto).
+
+```bash
+python experiments.py --stage final --env original --summarise-only
+python experiments.py --stage final --env modified_k --summarise-only
+python experiments.py --stage final --env modified_d --summarise-only
+python plot_results.py
+python plot_original_summary.py
+python make_gifs.py
+```
+
 ## Estrutura do repositório
 
 | Pasta ou ficheiro | Conteúdo |
 |---|---|
-| `docs/` | Enunciado e notebooks das aulas práticas |
 | `envs/` | Criação dos ambientes e alterações ao Taxi-v4 |
 | `baseline_pipeline.py` | Funções de treino e avaliação |
 | `experiments.py` | Execução das experiências preliminares e finais |
 | `experiment_selection.json` | Configurações selecionadas no ambiente original |
 | `runs/baseline_pipeline/` | Resultados por treino, curvas de aprendizagem e modelos finais |
-| `plot_results.py` e `figures/` | Geração e armazenamento dos gráficos comparativos |
+| `plot_results.py`, `plot_original_summary.py` e `figures/` | Geração e armazenamento dos gráficos comparativos |
+| `make_gifs.py` e `figures/gifs/` | Episódios de exemplo dos modelos finais |
+| `notebooks/` | Exploração do ambiente original e análise dos resultados |
 | `analysis/` e `results/` | Análise da capacidade do depósito e resultados exploratórios |
 | `train.py`, `run_batch.py` e `models/` | Treinos adicionais, execução em lote e configurações dos modelos |
 
