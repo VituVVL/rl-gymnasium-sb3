@@ -17,8 +17,13 @@ Examples:
     python train.py --algo ppo --env modified --seed 0 --penalty 0 --no-shaping --tag ablation
     python train.py --algo ppo --env modified --seed 0 --hp '{"learning_rate": 0.001, "ent_coef": 0.01}'
 
-Outputs (both gitignored):
+Reward settings of the final comparison (see envs.factory.MODIFIED_CONFIGS):
+    K: --env modified --penalty stranded --illegal-penalty -1 --keep-potential
+    D: --env modified --penalty 0 --keep-potential
+
+Outputs:
     models/<run>.zip and models/<run>.json   trained model and its configuration
+                                             (only the .json files are kept in the repository)
     runs/<run>/                              TensorBoard logs and progress.csv
 """
 
@@ -73,7 +78,7 @@ def parse_args(argv: list[str] | None = None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--algo", choices=ALGORITHMS, required=True)
     env_group = parser.add_mutually_exclusive_group(required=True)
-    env_group.add_argument("--env", choices=ENV_VARIANTS, help="preset: original (no mods) or modified (all mods)")
+    env_group.add_argument("--env", choices=ENV_VARIANTS, help="preset: original (no mods) or modified (fuel + reward)")
     env_group.add_argument("--mods", nargs="*", choices=MODIFICATIONS, help="explicit list of modifications")
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--timesteps", type=int, default=200_000)
