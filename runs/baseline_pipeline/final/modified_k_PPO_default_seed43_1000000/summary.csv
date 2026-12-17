@@ -1,0 +1,2 @@
+algorithm,environment,config,seed,timesteps,training_time,periodic_evaluation_time,mean_reward,mean_original_reward,success_rate,mean_steps,fuel_exhaustion_rate
+PPO,modified_k,default,43,1001472,999.5516406999959,37.649663199990755,16.95348708326421,5.269,97.89999999999999,13.562,2.0

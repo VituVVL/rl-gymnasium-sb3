@@ -1,0 +1,25 @@
+{
+  "run": "a2c_modified_penstr-shp_ill1_kp_jhpK_s42",
+  "algo": "a2c",
+  "seed": 42,
+  "timesteps": 1000000,
+  "n_envs": 1,
+  "hyperparameters": {},
+  "env": {
+    "mods": [
+      "fuel",
+      "reward"
+    ],
+    "capacity": 8,
+    "station": [
+      2,
+      2
+    ],
+    "out_of_fuel_penalty": "stranded",
+    "shaping": true,
+    "gamma": 0.99,
+    "illegal_action_penalty": -1.0,
+    "keep_potential_on_failure": true
+  },
+  "train_seconds": 1989.6
+}

@@ -85,10 +85,36 @@ Tabela com todos os treinos exploratórios (122 runs, configuração e métricas
    - **Erro de desenho no shaping encontrado**: Φ = 0 nos terminais dava **bónus de até +14 ao ficar sem combustível** longe do objetivo (Φ ≤ 0). `keep_potential_on_failure=True` mantém o potencial do último estado ao falhar (sem bónus; equivale a uma penalização extra proporcional à distância).
 5. **Resultados no modificado (capacidade 8, posto (2,2)), configuração K = `stranded` + shaping + `keep_potential_on_failure` + ilegais −1**: PPO 98% / 86% (2 seeds, 2M), A2C 91% / 87% (2 seeds, 2M), **DQN ~20%** (500k). Ilegais −3/−5 pioram PPO/A2C e não salvam o DQN.
    - O DQN aprende o modificado (97%/95%, 2 seeds, 1M) com **sem penalização de combustível + shaping (+ keep_potential), ilegais −10**; a penalização −20 atrapalha o DQN (0%/43%/0%). O que estraga o DQN na configuração K é a penalização grande de uma vez (`stranded`), não as ilegais.
-   - **Não há uma recompensa que sirva aos três.** Recomendação (pendente de decisão do grupo): configuração K (2 de 3 algoritmos aprendem de forma consistente; DQN fica como resultado a explicar ou a melhorar na grelha do pilot).
+   - **Não há uma recompensa que sirva aos três.**
 6. Ladder do notebook (PPO por defeito, 200k): 0% em todos os degraus (mostra o efeito dos valores por defeito, não das modificações).
+7. **Teste rápido K vs D com os hiperparâmetros escolhidos pelo Joe (2026-12-13)**, 1M passos, seed 42, 1 env, avaliação determinística em 1000 episódios (seeds 20000–20999); runs `*_jhpK_s42` / `*_jhpD_s42`:
 
-Ideias para a apresentação: armadilha do −10; features piores que one-hot; suicídio por falta de combustível; bónus do shaping nos terminais de falha; recompensas diferentes favorecem algoritmos diferentes.
+   | | K (stranded + ilegais −1) | D (sem penalização + ilegais −10) |
+   |---|---|---|
+   | DQN (`exploration_fraction=0.5`) | 0% (fica 200 passos a carregar em apanhar/largar, que não gastam combustível) | 97,4% (13 passos) |
+   | PPO (`ent_coef=0.3`) | 80,0% (~38 passos, várias ilegais) | 0% (fica sem combustível ao 9.º passo) |
+   | A2C (por defeito) | 86,4% (~35 passos, várias ilegais) | 0% (fica sem combustível ao 10.º passo) |
+
+   O padrão cruza-se por família (Q-learning vs. otimização da política). Na K a taxa de entrega é boa, mas a recompensa original é má (−170 a −210), porque as ilegais a −1 deixam de importar ao agente. Parte do ganho da K vem das ilegais a −1, que também ajudariam no original (dizer na apresentação).
+
+**Decisão (2026-12-13):** o final corre com as **duas** recompensas, como dois ambientes (`modified_k`, `modified_d` em `envs.factory.MODIFIED_CONFIGS`), para os três algoritmos: tabela algoritmo × recompensa. O antigo `--env modified` da pipeline (−20, ilegais −10) foi retirado. No `train.py` o preset `--env modified` continua a ser só a lista de modificações (`fuel reward`); a recompensa vem das opções da linha de comandos.
+
+**Final com 5 seeds (43–47), taxa de sucesso determinística (%), média ± desvio entre seeds** (resumos: `runs/baseline_pipeline/final/summary_*.csv`, refazer com `--summarise-only`):
+
+| | Original | K | D |
+|---|---|---|---|
+| DQN default | 2,4 ± 3,4 | 75,0 ± 17,4 | 90,7 ± 7,3 |
+| DQN `exploration_05` | 81,1 ± 25,8 | 12,6 ± 9,0 | 90,7 ± 9,8 |
+| PPO default | 0 | 85,2 ± 20,2 | 0 |
+| PPO `entropy_030` | 83,1 ± 6,8 | 51,0 ± 13,2 | 3,6 ± 6,2 |
+| A2C default | 0 | 82,7 ± 7,6 | 0 |
+
+Recompensa original média: na K entre −150 e −1340 (muitas ilegais a −1 pelo caminho, 35–175 passos); na D o DQN fica perto do ótimo (−1 a −4, ~20 passos).
+
+- Com a K, os valores por defeito do SB3 passam a aprender; as configurações escolhidas no original (mais exploração) pioram nela: **os hiperparâmetros afinados no original não se transferem**. Com a D, o PPO/A2C ficam sem combustível ao ~9.º passo; o DQN aprende com as duas configurações. O teste rápido (DQN 0% na K) era só da `exploration_05`.
+- **Variância entre seeds:** os maus resultados isolados (DQN `exploration_05` s45 no original: 39,8%; PPO default s44 na K: 49,5%) não são seeds "más": as curvas (`learning_curve.csv`) chegaram a 90–100% e caíram nos últimos 100–150k passos. O modelo final é uma fotografia de uma política que oscila. Por isso foram **acrescentadas as seeds 46 e 47** ao final (5 seeds; Henderson et al. 2018 recomendam ≥5) e a apresentação deve mostrar curvas com média ± desvio entre seeds.
+
+Ideias para a apresentação: armadilha do −10; features piores que one-hot; suicídio por falta de combustível; bónus do shaping nos terminais de falha; recompensas diferentes favorecem algoritmos diferentes; hiperparâmetros não se transferem entre ambientes; oscilação da política no fim do treino.
 
 ## Velocidade de treino (medido em 2026-12-11, portátil, 8 núcleos lógicos)
 
@@ -114,23 +140,22 @@ Ideias para a apresentação: armadilha do −10; features piores que one-hot; s
 ## Pipeline partilhada do Joe (`experiments.py` + `baseline_pipeline.py`, decidido em 2026-12-12)
 
 - Protocolo oficial de afinação e avaliação final **nos dois ambientes**; o `train.py`/`run_batch.py` fica para a exploração rápida (ablação da recompensa, ladder). Protocolo completo em `README_experiments.md`.
-- **Proposta pendente (2026-12-12)**: a grelha parte dos valores por defeito do SB3, que não aprendem o Taxi; trocar o `default` pelos hiperparâmetros ajustados (ver testes), grelha de ~5 configurações por algoritmo, e acrescentar `n_envs=8` à pipeline para PPO/A2C (única mudança de código; as factories não mudam). À espera dos resultados do Joe com 1M passos antes de decidir.
-- Etapas: `smoke` → `pilot` (1M passos, seed 42, 29 configurações: DQN 3, PPO 13, A2C 13; validação nas seeds 20000–20999) → `select` (escolhe 1 configuração por algoritmo **no original**, escreve `experiment_selection.json`) → `final` (default + escolhida, seeds 43–45, teste nas seeds 30000–30999).
+- **Resultados do Joe no original (pilot + select + final feitos, no git):** escolhidos `DQN exploration_05` (`exploration_fraction=0.5`), `PPO entropy_030` (`ent_coef=0.3`), `A2C default` (todas as 16 configurações de A2C a 0%). Final (seeds 43–45, taxa de sucesso determinística): DQN default 4,0 ± 3,8%; **DQN exploration_05 78,9 ± 33,9%** (100 / 96,8 / 39,8); PPO default 0%; **PPO entropy_030 83,5 ± 2,7%**; A2C default 0%.
+- **Decidido (2026-12-13), proposta do Joe:** comparação controlada, com os mesmos hiperparâmetros escolhidos no original, 1M passos e as mesmas seeds nos ambientes modificados (`--stage final --env modified_k` / `modified_d`). A proposta anterior de mudar a grelha e acrescentar `n_envs` foi abandonada. Os testes do `train.py` ficam como material de análise (porquê).
+- Etapas: `smoke` → `pilot` (1M passos, seed 42, 29 configurações: DQN 3, PPO 13, A2C 13; validação nas seeds 20000–20999) → `select` (escolhe 1 configuração por algoritmo **no original**, escreve `experiment_selection.json`) → `final` (default + escolhida, seeds 43–47 (46 e 47 acrescentadas em 2026-12-13), teste nas seeds 30000–30999).
 - Alterações nossas (branch `shared-pipeline`): `--env modified` (`envs.factory.make_modified_env`); recompensa original na avaliação (`mean_original_reward`, é esta que se compara); gamma do agente passado ao shaping (`env_gamma`); `--jobs N`, `--shard i/n`, `--move-incomplete`, `--summarise-only`.
-- Cuidado: o nome da factory identifica os runs já feitos, por isso **não mudar os valores por defeito de `make_modified_env` a meio de uma etapa** (os runs antigos seriam reaproveitados sem aviso).
+- Cuidado: o nome do ambiente identifica os runs já feitos, por isso **não mudar `MODIFIED_CONFIGS` a meio de uma etapa** (os runs antigos seriam reaproveitados sem aviso).
 - Velocidade medida em 2026-12-12 (PC de casa i5-12400F, 6 em paralelo, com avaliações; o portátil é mais lento): DQN ~860 passos/s, PPO ~620, A2C ~580 → 20–30 min por treino de 1M passos; `pilot` de um ambiente (29 runs) ≈ 2,5 h com `--jobs 6`.
-- Resultados do Joe no original ainda não estão no repositório (`runs/` é gitignored): pedir as pastas `runs/baseline_pipeline/pilot/original_*` e copiá-las antes de correr, para serem saltadas.
+## Plano até à entrega (definido em 2026-12-11, atualizado em 2026-12-13)
 
-## Plano até à entrega (definido em 2026-12-11, atualizado em 2026-12-12)
-
-1. ~~Ablação da recompensa~~ feita (e muitos testes extra, ver acima). Falta **fixar a configuração de `make_modified_env`** (recomendada: K).
-2. Ajustar a pipeline (hiperparâmetros de partida, grelha, `n_envs`) e correr o `pilot` nos dois ambientes (`experiments.py`), dividido pelas máquinas.
-3. `select` (no original) → `final` nos dois ambientes.
-4. Gráficos (curvas a partir de `learning_curve.csv`, barras a partir de `aggregate_*.csv`) e GIFs de episódios.
+1. ~~Ablação da recompensa~~ feita (e muitos testes extra, ver acima); ~~fixar a recompensa do modificado~~: duas, K e D.
+2. ~~`pilot` + `select` + `final` no original~~ (Joe).
+3. `final` em `modified_k` e `modified_d` (15 treinos cada, ~1,5 h por máquina): PC e notebook, um ambiente cada.
+4. Gráficos da comparação feitos: `python plot_results.py` → `figures/learning_curves.png`, `success_rate.png`, `original_reward.png` (lê as pastas do final; cores do notebook do Joe, escurecidas para o fundo preto). Faltam GIFs de episódios. O Joe está a fazer os notebooks de metodologia e de análise do original.
 5. Opcional: baseline Q-learning tabular (argumento "redes neuronais justificáveis").
-6. Apresentação.
+6. Apresentação. Fio condutor: o desenho da recompensa interage com a família do algoritmo (Q-learning vs. otimização da política); ver testes acima.
 
-**Próximo passo (2026-12-12):** esperar pelos resultados do Joe no original (pedidos por mensagem: taxa de sucesso e push das pastas pela branch `shared-pipeline`); depois decidir a configuração do modificado e as mudanças à pipeline.
+**Próximo passo (2026-12-13):** correr o `final` em `modified_k` (PC) e `modified_d` (notebook), fazer push das pastas e juntar os resultados com `--summarise-only`.
 
 ## Setup numa máquina nova
 
@@ -147,7 +172,7 @@ Ignorados (ver `.gitignore`): `.idea/`, HTML/`_files` do Moodle, `logs/`, `video
 
 **Resultados partilhados pelo git (decidido em 2026-12-12)**, em vez de copiar pastas entre máquinas:
 - `runs/*/progress.csv` e `models/*.json` (runs do `train.py`: ablação, ladder).
-- Em `runs/baseline_pipeline/`: `config.json`, os CSV e `final_model.zip` de cada run (o `train.monitor.csv` e o `final_model.zip` são precisos para o `--stage select` reconhecer runs completas).
+- Em `runs/baseline_pipeline/`: `config.json`, os CSV e `final_model.zip` de cada run (desde 2026-12-15 o `experiments.py` só exige `config.json`, `summary.csv`, `evaluation.csv` e `learning_curve.csv` para reconhecer runs completas; o zip de entrega leva sem `train.monitor.csv` (~76 MB) nem os modelos do pilot).
 - Ficam fora: `smoke/`, `_logs/`, `_incomplete/` e os `summary_*.csv`/`aggregate_*.csv` de cada etapa (cada máquina escreve os seus, dariam conflitos); refazê-los com `--summarise-only` depois do `git pull`.
 - Cada máquina só faz commit das suas pastas; `git pull --rebase` antes do `git push`.
 
@@ -158,8 +183,9 @@ Ignorados (ver `.gitignore`): `.idea/`, HTML/`_files` do Moodle, `logs/`, `video
 - [x] Definir modificações
 - [x] Implementar modificações (observação, combustível, recompensa)
 - [x] Testes exploratórios do treino (2026-12-12)
-- [ ] Fixar a configuração final do modificado
-- [ ] Escolher os 3 algoritmos e treinar
-- [ ] Afinação de hiperparâmetros
-- [ ] Avaliação com várias seeds e comparação
+- [x] Fixar a configuração final do modificado (duas recompensas: K e D)
+- [x] Escolher os 3 algoritmos (DQN, PPO, A2C)
+- [x] Afinação de hiperparâmetros (pilot do Joe no original)
+- [x] Avaliação final no original (seeds 43–45)
+- [ ] Avaliação final nos modificados e comparação
 - [ ] Apresentação

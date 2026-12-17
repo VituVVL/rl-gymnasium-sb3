@@ -8,10 +8,10 @@ Examples (from repository root):
     python experiments.py --stage final --env original
 
 Parallel runs and several machines:
-    python experiments.py --env modified --jobs 6 --shard 0/2   # machine 1
-    python experiments.py --env modified --jobs 6 --shard 1/2   # machine 2
-    python experiments.py --env modified --summarise-only       # after copying results
-    python experiments.py --env modified --jobs 6 --move-incomplete   # resume after a stop
+    python experiments.py --env modified_k --jobs 6 --shard 0/2   # machine 1
+    python experiments.py --env modified_k --jobs 6 --shard 1/2   # machine 2
+    python experiments.py --env modified_k --summarise-only       # after copying results
+    python experiments.py --env modified_k --jobs 6 --move-incomplete   # resume after a stop
 
 Use --env-factory module:function --env-name NAME for new environments.
 """
@@ -159,7 +159,7 @@ PROTOCOL = {
     },
     "final": {
         "total_timesteps": 1_000_000,
-        "seeds": [43, 44, 45],
+        "seeds": [43, 44, 45, 46, 47],
         "eval_freq": 50_000,
         "n_periodic_episodes": 100,
         "save_freq": 250_000,
@@ -172,8 +172,8 @@ PROTOCOL = {
 
 # Same names as baseline_pipeline.ENV_FACTORIES (kept here so that --dry-run
 # and --stage select work without importing the RL libraries).
-# modified = one-hot + fuel + reward (envs.factory.make_modified_env).
-ENVIRONMENTS = ["original", "features", "fuel", "modified"]
+# modified_k / modified_d = one-hot + fuel + reward settings K / D (envs.factory).
+ENVIRONMENTS = ["original", "features", "fuel", "modified_k", "modified_d"]
 
 
 def import_callable(spec):
@@ -254,8 +254,10 @@ def expected_config(stage, env_name, algorithm, name, seed, hyperparameters):
     }
 
 
-REQUIRED_FILES = ["config.json", "summary.csv", "evaluation.csv",
-                  "learning_curve.csv", "train.monitor.csv", "final_model.zip"]
+# summary.csv is written last by train_agent, so it marks a finished run.
+# train.monitor.csv and final_model.zip are not required: the submitted
+# results leave out the (large) training monitors and the pilot models.
+REQUIRED_FILES = ["config.json", "summary.csv", "evaluation.csv", "learning_curve.csv"]
 
 
 def is_incomplete(run_dir):
